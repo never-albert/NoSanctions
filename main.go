@@ -905,9 +905,6 @@ func (s *Server) enqueue(req DLReq) *Job {
 		if req.VersionID == "" {
 			go func() { atomic.StoreInt64(&total, lookupSize(ctx, req.ID)) }()
 		}
-		watchCtx, stopWatch := context.WithCancel(ctx)
-		go c.watchDownload(watchCtx, tmp, &total)
-		defer stopWatch()
 		args := []string{"download", "-i", req.ID, "-o", filepath.Join(tmp, "app.ipa")}
 		if req.VersionID != "" {
 			args = append(args, "--external-version-id", req.VersionID)
@@ -919,16 +916,39 @@ func (s *Server) enqueue(req DLReq) *Job {
 				logf(l)
 			}
 		}
-		_, err = s.tools.Stream(ctx, tmp, s.tools.Ipatool, onLine, args...)
-		matches, _ := filepath.Glob(filepath.Join(tmp, "*.ipa"))
+		var matches []string
+		for attempt := 1; attempt <= 3; attempt++ {
+			attemptCtx, cancelAttempt := context.WithCancel(ctx)
+			var stalled atomic.Bool
+			watchCtx, stopWatch := context.WithCancel(attemptCtx)
+			go c.watchDownload(watchCtx, tmp, &total, func() {
+				stalled.Store(true)
+				cancelAttempt()
+			})
+			_, err = s.tools.Stream(attemptCtx, tmp, s.tools.Ipatool, onLine, args...)
+			stopWatch()
+			cancelAttempt()
+			matches, _ = filepath.Glob(filepath.Join(tmp, "*.ipa"))
+			if len(matches) > 0 || ctx.Err() != nil {
+				break
+			}
+			if stalled.Load() && attempt < 3 {
+				logf(fmt.Sprintf("Загрузка зависла (нет ответа от сервера Apple), пробую заново (%d/3)…", attempt+1))
+				c.Progress(-1, fmt.Sprintf("Сервер перестал отвечать, повторяю (%d/3)…", attempt+1))
+				continue
+			}
+			break
+		}
 		// повторяем без псевдотерминала, только если Apple не ответила понятной ошибкой
 		if len(matches) == 0 && ctx.Err() == nil && !strings.Contains(strings.ToLower(c.lastLog()), "error") {
 			// запасной путь: без псевдотерминала, как в IPA_Downloader
 			logf("Пробую ещё раз в обычном режиме…")
+			watchCtx, stopWatch := context.WithCancel(ctx)
+			go c.watchDownload(watchCtx, tmp, &total)
 			_, err = s.tools.StreamOpt(ctx, tmp, s.tools.Ipatool, false, onLine, args...)
+			stopWatch()
 			matches, _ = filepath.Glob(filepath.Join(tmp, "*.ipa"))
 		}
-		stopWatch()
 		if err != nil {
 			return "", err
 		}

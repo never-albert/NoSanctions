@@ -217,13 +217,14 @@ func fmtSpeed(bytesPerSec float64) string {
 
 // watchDownload раз в секунду считает размер папки загрузки. Если сама утилита
 // процент не печатает (Windows), прогресс берётся отсюда.
-func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64) {
+func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64, onStall ...func()) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	var prev int64
 	prevT := time.Now()
 	lastGrow := time.Now()
 	speed := 0.0
+	stalledFired := false
 	for {
 		select {
 		case <-ctx.Done():
@@ -233,6 +234,7 @@ func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64)
 			dt := now.Sub(prevT).Seconds()
 			if size > prev {
 				lastGrow = now
+				stalledFired = false
 			}
 			if dt > 0 && size >= prev {
 				cur := float64(size-prev) / dt
@@ -258,6 +260,10 @@ func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64)
 			sp := fmtSpeed(speed)
 			if speed == 0 && now.Sub(lastGrow) > 15*time.Second {
 				sp = "нет ответа от сервера…"
+				if !stalledFired && len(onStall) > 0 && onStall[0] != nil && now.Sub(lastGrow) > 25*time.Second {
+					stalledFired = true
+					onStall[0]()
+				}
 			}
 			if total > 0 {
 				p := float64(size) / float64(total) * 100
