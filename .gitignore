@@ -1,11 +1,7 @@
-# OS & IDE
+/dist/
+/krohoboripa
+/MainApp/
+/Files/
+*.syso
+*.exe
 .DS_Store
-Thumbs.db
-.vscode/
-.idea/
-
-# Build & Dependencies
-node_modules/
-dist/
-build/
-*.log
