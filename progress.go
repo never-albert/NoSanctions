@@ -125,9 +125,10 @@ func ttyWrap(bin string, args []string) (string, []string) {
 // ---------- разбор строк ----------
 
 var (
-	rePercent   = regexp.MustCompile(`(\d{1,3})\s*%`)
-	reSpeedInfo = regexp.MustCompile(`\(([^()]*MB/s)\)`)
-	reInstStat  = regexp.MustCompile(`^(?:Install|Upgrade|Installing|Upgrading)?:?\s*([A-Za-z]+)\s*\((\d{1,3})%\)`)
+	rePercent     = regexp.MustCompile(`(\d{1,3})\s*%`)
+	reProgressTag = regexp.MustCompile(`(?i)^PROGRESS:\s*(\d{1,3})\b`)
+	reSpeedInfo   = regexp.MustCompile(`\(([^()]*MB/s)\)`)
+	reInstStat    = regexp.MustCompile(`^(?:Install|Upgrade|Installing|Upgrading)?:?\s*([A-Za-z]+)\s*\((\d{1,3})%\)`)
 )
 
 var installStages = map[string]string{
@@ -148,8 +149,12 @@ var installStages = map[string]string{
 	"Complete":                    "Готово",
 }
 
-// downloadLine разбирает строку прогресса ipatool: « 42% ... (120 MB/290 MB, 8.4 MB/s)».
+// downloadLine разбирает строку прогресса ipatool: « 42% ... (120 MB/290 MB, 8.4 MB/s)» или «PROGRESS:42».
 func (c *JobCtl) downloadLine(line string) bool {
+	if m := reProgressTag.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+		// ipatool-cpp печатает только PROGRESS:N без скорости — не засоряем журнал и даём watchDownload считать скорость по байтам
+		return true
+	}
 	m := rePercent.FindStringSubmatch(line)
 	if m == nil {
 		return false
@@ -200,6 +205,16 @@ func mb(n int64) string {
 	return fmt.Sprintf("%.0f МБ", float64(n)/(1<<20))
 }
 
+func fmtSpeed(bytesPerSec float64) string {
+	if bytesPerSec >= 1<<20 {
+		return fmt.Sprintf("%.1f МБ/с", bytesPerSec/(1<<20))
+	}
+	if bytesPerSec >= 1<<10 {
+		return fmt.Sprintf("%.0f КБ/с", bytesPerSec/(1<<10))
+	}
+	return "0 КБ/с"
+}
+
 // watchDownload раз в секунду считает размер папки загрузки. Если сама утилита
 // процент не печатает (Windows), прогресс берётся отсюда.
 func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64) {
@@ -207,6 +222,7 @@ func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64)
 	defer t.Stop()
 	var prev int64
 	prevT := time.Now()
+	lastGrow := time.Now()
 	speed := 0.0
 	for {
 		select {
@@ -215,9 +231,17 @@ func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64)
 		case now := <-t.C:
 			size := dirSize(dir)
 			dt := now.Sub(prevT).Seconds()
+			if size > prev {
+				lastGrow = now
+			}
 			if dt > 0 && size >= prev {
 				cur := float64(size-prev) / dt
-				if speed == 0 {
+				if cur == 0 {
+					speed = speed * 0.5
+					if speed < 512 {
+						speed = 0
+					}
+				} else if speed == 0 {
 					speed = cur
 				} else {
 					speed = speed*0.6 + cur*0.4
@@ -231,7 +255,10 @@ func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64)
 				continue
 			}
 			total := atomic.LoadInt64(totalPtr)
-			sp := fmt.Sprintf("%.1f МБ/с", speed/(1<<20))
+			sp := fmtSpeed(speed)
+			if speed == 0 && now.Sub(lastGrow) > 15*time.Second {
+				sp = "нет ответа от сервера…"
+			}
 			if total > 0 {
 				p := float64(size) / float64(total) * 100
 				if p > 99 {
