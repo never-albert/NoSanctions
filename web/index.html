@@ -644,6 +644,11 @@ body.tourall.flying .tlabel{opacity:0!important;transition:none}
     <div class="scroll" id="libList"></div>
   </div></section>
 
+  <section class="block" id="b-autopurchase"><div class="panel">
+    <div class="head"><div class="grow"><h2>Авто-покупка</h2><p class="lede">Автоматически привязывает новые бесплатные приложения и маскировки из каталога к твоему Apple ID — без скачивания файлов на диск.</p></div></div>
+    <div class="scroll" id="apBody"><div class="empty"><span class="spin"></span> Загружаю настройки…</div></div>
+  </div></section>
+
   <section class="block" id="b-detail" hidden><div class="panel" id="detail"></div></section>
 </div></div>
 
@@ -765,7 +770,7 @@ function toggleMotion() { motion = !motion; $('mSw').classList.toggle('on', moti
 
 /* ================= стол и камера ================= */
 const SPEED = 1000;
-const BL = ['device','home','catalog','purchases','library','detail'];
+const BL = ['device','home','catalog','purchases','library','autopurchase','detail'];
 let pos = {}, cam = {x:0, y:0, s:1}, anim = null, wizMode = false;
 // Если окно выше видимой области экрана (развёрнуто, но нижний край ушёл под панель задач), «обрезаем» высоту.
 function cutBottom() {
@@ -798,11 +803,11 @@ function safeArea() {
 function layout() {
   const a = safeArea(), LW = Math.min(1040, Math.max(560, a.w - 40)), LH = Math.max(500, Math.min(900, a.h - 30));
   const DW = Math.min(760, Math.max(520, a.w - 40));
-  const size = {device:[LW, LH], home:[1040, 820], catalog:[LW, LH], purchases:[LW, LH], library:[LW, LH], detail:[DW, LH]};
+  const size = {device:[LW, LH], home:[1040, 820], catalog:[LW, LH], purchases:[LW, LH], library:[LW, LH], autopurchase:[LW, LH], detail:[DW, LH]};
   const G = 200, cw = [LW, Math.max(1040, LW), LW], rh = [LH, Math.max(820, LH), LH];
   const cx = [240, 240 + cw[0] + G, 240 + cw[0] + G + cw[1] + G], cy = [240, 240 + rh[0] + G, 240 + rh[0] + G + rh[1] + G];
-  const cell = {device:[0,1], home:[1,1], catalog:[1,2], purchases:[1,0], library:[2,1]};
-  const slot = {catalog:[2,2], purchases:[2,0], library:[2,2], home:[0,2], device:[0,2], search:[0,2]};
+  const cell = {device:[0,1], home:[1,1], catalog:[1,2], purchases:[1,0], library:[2,1], autopurchase:[0,0]};
+  const slot = {catalog:[2,2], purchases:[2,0], library:[2,2], home:[0,2], device:[0,2], autopurchase:[0,2], search:[0,2]};
   const place = (k, r, c) => { const [w, h] = size[k]; pos[k] = {x: cx[c] + (cw[c] - w) / 2, y: cy[r] + (rh[r] - h) / 2, w, h}; };
   for (const k in cell) place(k, ...cell[k]);
   place('detail', ...(slot[S.detailFrom] || slot.home));
@@ -819,12 +824,13 @@ function drawWires() {
     return `M${x1} ${y1}H${mx - r * d}Q${mx} ${y1} ${mx} ${y1 + r * s}V${y2 - r * s}Q${mx} ${y2} ${mx + r * d} ${y2}H${x2}`; };
   const elbowV = (x1, y1, x2, y2) => { if (Math.abs(x1 - x2) < 2) return `M${x1} ${y1}V${y2}`; const my = (y1 + y2) / 2, s = x2 > x1 ? 1 : -1, d = y2 > y1 ? 1 : -1;
     return `M${x1} ${y1}V${my - r * d}Q${x1} ${my} ${x1 + r * s} ${my}H${x2 - r * s}Q${x2} ${my} ${x2} ${my + r * d}V${y2}`; };
-  const c = pos.catalog, p = pos.purchases, d = pos.device, l = pos.library;
+  const c = pos.catalog, p = pos.purchases, d = pos.device, l = pos.library, ap = pos.autopurchase;
   const W = [
     ['catalog', elbow(h.x + h.w, h.y + 230, c.x, c.y + 120), [h.x + h.w, h.y + 230], [c.x, c.y + 120]],
     ['purchases', elbow(h.x, h.y + 470, p.x + p.w, p.y + 120), [h.x, h.y + 470], [p.x + p.w, p.y + 120]],
     ['device', elbowV(h.x + 520, h.y, d.x + d.w / 2, d.y + d.h), [h.x + 520, h.y], [d.x + d.w / 2, d.y + d.h]],
     ['library', elbowV(h.x + 520, h.y + h.h, l.x + l.w / 2, l.y), [h.x + 520, h.y + h.h], [l.x + l.w / 2, l.y]],
+    ['autopurchase', elbowV(p.x + p.w / 2, p.y, ap.x + ap.w / 2, ap.y + ap.h), [p.x + p.w / 2, p.y], [ap.x + ap.w / 2, ap.y + ap.h]],
   ];
   if (S.view === 'detail' && S.detailFrom && pos[S.detailFrom === 'search' ? 'home' : S.detailFrom]) {
     const f = pos[S.detailFrom === 'search' ? 'home' : S.detailFrom], t = pos.detail;
@@ -952,12 +958,15 @@ const MENU = [
   ['catalog','Каталог','российские приложения','<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'],
   ['purchases','Мои покупки','всё с твоего Apple ID','<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>'],
   ['library','Библиотека','что ты скачал','<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'],
+  ['autopurchase','Авто-покупка','мониторинг новых','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'],
   ['device','Проверка','iPhone, драйвер, утилиты','<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M11 18h2"/>'],
 ];
 function renderMenu() {
   const d = S.devices[0], active = S.view === 'detail' ? S.detailFrom : S.view;
-  const sub = {device: !d ? 'iPhone не подключён' : !d.trusted ? 'нажми «Доверять» на iPhone' : `iPhone готов · iOS ${esc(d.ios)}`};
+  const apOn = !!(S.ap && S.ap.config && S.ap.config.enabled);
+  const sub = {device: !d ? 'iPhone не подключён' : !d.trusted ? 'нажми «Доверять» на iPhone' : `iPhone готов · iOS ${esc(d.ios)}`, autopurchase: apOn ? (S.ap.state && S.ap.state.running ? 'проверяю сейчас…' : 'мониторинг включён') : 'выключена'};
   const extra = {catalog: S.fresh.length ? `<span class="cnt new">${S.fresh.length} new</span>` : '', library: S.files.length ? `<span class="cnt">${S.files.length}</span>` : '',
+    autopurchase: apOn ? `<span class="pdot ok"></span>` : '',
     device: `<span class="pdot ${d ? (d.trusted ? 'ok' : 'trust') : ''}"></span>`};
   $('navs').innerHTML = MENU.map(([v, t, s, ic]) => `<button class="nav ${active === v ? 'on' : ''}" onclick="showView('${v}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg><span class="lbl"><b>${t}</b><span>${sub[v] || s}</span></span>${extra[v] || ''}</button>`).join('');
 }
@@ -1140,6 +1149,7 @@ function showView(v, ms) {
   renderMenu(); drawWires(); focusBlock(v, ms === undefined ? SPEED : ms); renderEdges();
   if (v === 'device' && !S.checksHTML) loadChecks();
   if (v === 'purchases' && !S.purchasesLoading) renderPurchases();
+  if (v === 'autopurchase') loadAutoPurchase();
 }
 function renderAll() { renderMenu(); renderHome(); renderCatalog(); renderPurchases(); renderLibrary(); renderDevice(); if (S.detail) renderDetail(); }
 
@@ -1593,6 +1603,79 @@ async function installCerts() {
 async function reloadLists() {
   const b = $('reloadListsBtn'); b.textContent = 'Обновляю…';
   try { const r = await api('/api/reload-lists', {method:'POST'}); b.textContent = `Каталог: ${r.catalog}, подборка: ${r.list}`; await loadCatalog(); renderCatalog(); } catch (e) { b.textContent = 'Не удалось'; }
+}
+
+/* ================= авто-покупка ================= */
+let apTimer = null;
+async function loadAutoPurchase() {
+  try {
+    S.ap = await api('/api/autopurchase');
+    renderAutoPurchase(); renderMenu();
+    clearTimeout(apTimer);
+    if (S.view === 'autopurchase' || (S.ap && S.ap.state && S.ap.state.running)) {
+      apTimer = setTimeout(loadAutoPurchase, S.ap && S.ap.state && S.ap.state.running ? 2000 : 8000);
+    }
+  } catch (e) {
+    if ($('apBody')) $('apBody').innerHTML = `<div class="note err">${esc(e.message)}</div>`;
+  }
+}
+async function saveAutoPurchase(patch) {
+  try {
+    S.ap = await api('/api/autopurchase', {method:'POST', json:patch});
+    renderAutoPurchase(); renderMenu();
+    if (patch.runNow) toast('Авто-покупка запущена', 'Проверяю новые приложения и маскировки', {icon:ICON_OK, color:'var(--ok)'});
+    if (S.ap && S.ap.state && S.ap.state.running) setTimeout(loadAutoPurchase, 1500);
+  } catch (e) { toast('Ошибка', e.message, {icon:ICON_ERR, color:'var(--err)'}); }
+}
+function apToggleCat(cat, checked) {
+  const cur = new Set((S.ap && S.ap.config && S.ap.config.categories) || []);
+  if (checked) cur.add(cat); else cur.delete(cat);
+  saveAutoPurchase({allCategories:false, categories:[...cur]});
+}
+function renderAutoPurchase() {
+  const el = $('apBody'); if (!el || !S.ap) return;
+  const cfg = S.ap.config || {enabled:false, allCategories:true, categories:[], intervalMinutes:60};
+  const st = S.ap.state || {};
+  const cats = (S.catalog && S.catalog.categories) ? S.catalog.categories : [];
+  const sel = new Set(cfg.categories || []);
+  const fmtT = ts => ts ? new Date(ts * 1000).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}) : '—';
+  const intervals = [[15,'Каждые 15 минут'],[30,'Каждые 30 минут'],[60,'Каждый час (по умолчанию)'],[180,'Каждые 3 часа'],[360,'Каждые 6 часов'],[1440,'Раз в день']];
+  el.innerHTML = `
+    <div class="bigstat ${st.lastError ? 'bad' : st.running ? 'wait' : cfg.enabled ? 'ok' : ''}" style="margin-bottom:14px">
+      <div class="d">${st.running ? '<span class="spin"></span>' : cfg.enabled ? '✓' : '•'}</div>
+      <div class="grow">
+        <b>${st.running ? 'Идёт проверка и привязка…' : cfg.enabled ? 'Мониторинг включён' : 'Мониторинг выключен'}</b>
+        <span>${st.lastError ? esc(st.lastError) : cfg.enabled ? `Последняя: ${fmtT(st.lastRun)} · Следующая: ${fmtT(st.nextRun)} · Привязано: ${st.purchasedCount || 0}` : 'Включи, чтобы новые маскировки автоматически добавлялись в твои покупки Apple ID.'}</span>
+      </div>
+      <button class="btn ${cfg.enabled ? 'ghost' : ''}" onclick="saveAutoPurchase({enabled:${!cfg.enabled}})">${cfg.enabled ? 'Выключить' : 'Включить'}</button>
+      <button class="btn ghost" onclick="saveAutoPurchase({enabled:true, runNow:true})" ${st.running ? 'disabled' : ''}>Проверить сейчас</button>
+    </div>
+    <div class="hcard" style="margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div><b>Как часто проверять</b><div style="color:var(--muted);font-size:13px">Автоматически обновляет каталог и привязывает новые приложения</div></div>
+        <select class="field" onchange="saveAutoPurchase({intervalMinutes:Number(this.value)})">
+          ${intervals.map(([m, l]) => `<option value="${m}" ${cfg.intervalMinutes === m ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="hcard" style="margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <div><b>Какие приложения мониторить</b><div style="color:var(--muted);font-size:13px">Выбери все категории или только нужные (например, Банки)</div></div>
+        <div class="seg">
+          <button class="${cfg.allCategories ? 'on' : ''}" onclick="saveAutoPurchase({allCategories:true})">Вообще все</button>
+          <button class="${!cfg.allCategories ? 'on' : ''}" onclick="saveAutoPurchase({allCategories:false})">По категориям</button>
+        </div>
+      </div>
+      ${!cfg.allCategories ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--line)">
+        ${cats.length ? cats.map(c => `<label class="chip ${sel.has(c.name) ? 'on' : ''}" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" ${sel.has(c.name) ? 'checked' : ''} onchange="apToggleCat(${js(c.name)}, this.checked)"><span>${esc(c.name)}</span><i>${c.count}</i></label>`).join('') : '<span style="color:var(--muted);font-size:13px">Категории ещё загружаются…</span>'}
+      </div>` : ''}
+    </div>
+    <div class="hcard">
+      <b>Журнал авто-покупки</b>
+      <div style="margin-top:8px;max-height:220px;overflow-y:auto;font:12.5px/1.5 ui-monospace,monospace;color:var(--muted)">
+        ${(st.log && st.log.length) ? st.log.slice().reverse().map(l => `<div>${esc(l)}</div>`).join('') : 'Пока пусто — нажми «Проверить сейчас» или включи мониторинг.'}
+      </div>
+    </div>`;
 }
 
 /* ================= карточка приложения: камера подлетает ================= */
@@ -2465,8 +2548,8 @@ function renderWizard() {
 }
 
 /* ================= стрелки, перетаскивание и магнит ================= */
-const NEIGH = {home:{L:'purchases', R:'catalog', U:'device', D:'library'}, purchases:{R:'home'}, catalog:{L:'home'}, device:{D:'home'}, library:{U:'home'}};
-const NAMES = {home:'Главная', catalog:'Каталог', purchases:'Мои покупки', library:'Библиотека', device:'Проверка'};
+const NEIGH = {home:{L:'purchases', R:'catalog', U:'device', D:'library'}, purchases:{R:'home', U:'autopurchase'}, catalog:{L:'home'}, device:{D:'home', L:'autopurchase'}, library:{U:'home'}, autopurchase:{R:'device', D:'purchases'}};
+const NAMES = {home:'Главная', catalog:'Каталог', purchases:'Мои покупки', library:'Библиотека', autopurchase:'Авто-покупка', device:'Проверка'};
 // с карточки приложения — стрелка обратно туда, откуда пришли (в сторону провода)
 function detailBack() {
   const back = S.detailFrom === 'search' || !pos[S.detailFrom] ? 'home' : S.detailFrom, f = pos[back], t = pos.detail;
@@ -2589,6 +2672,7 @@ addEventListener('keydown', e => {
   await Promise.race([rest, new Promise(r => setTimeout(r, 1200))]);
   rest.then(() => renderAll()).catch(() => {});
   loadSavedPurchases();
+  loadAutoPurchase();
   setTimeout(autoCheckUpdate, 6000); setInterval(autoCheckUpdate, 2 * 3600e3);
   renderAll(); pollJobs();
   if (!S.settings.wizardDone || (S.settings.wizardVer || 0) < 2) { if (S.settings.tourSeen) openWizard(); else openTour(true); }

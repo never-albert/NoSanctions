@@ -57,6 +57,7 @@ type Server struct {
 	cfgDir   string        // настройки и кэш
 	catalog  *Catalog
 	settings *settingsStore
+	ap       *autoPurchaser
 	appsMu   sync.RWMutex
 }
 
@@ -1356,6 +1357,8 @@ func main() {
 	}()
 	reports = loadReplyStore(filepath.Join(s.cfgDir, "reports.json"))
 	go watchReplies(context.Background())
+	s.ap = newAutoPurchaser(s.cfgDir)
+	go s.runAutoPurchaseLoop(context.Background())
 
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(webFS, "web")
@@ -1365,6 +1368,7 @@ func main() {
 			writeJSON(w, map[string]interface{}{"ok": true, "version": AppVersion})
 		},
 		"/api/status":          s.handleStatus,
+		"/api/autopurchase":    s.handleAutoPurchase,
 		"/api/login":           s.handleLogin,
 		"/api/login-status":    s.handleLoginStatus,
 		"/api/login-cancel":    s.handleLoginCancel,

@@ -172,17 +172,25 @@ func logTail(n int) []string {
 
 // ---------- настройки ----------
 
+type AutoPurchaseConfig struct {
+	Enabled         bool     `json:"enabled"`
+	AllCategories   bool     `json:"allCategories"`
+	Categories      []string `json:"categories,omitempty"`
+	IntervalMinutes int      `json:"intervalMinutes"`
+}
+
 type Settings struct {
-	Theme       string   `json:"theme"` // auto | light | dark
-	GuideSeen   bool     `json:"guideSeen"`
-	ThanksShown bool     `json:"thanksShown"`
-	WizardDone  bool     `json:"wizardDone"`
-	TourSeen    bool     `json:"tourSeen"`  // экскурсию по программе уже показывали
-	WizardVer   int      `json:"wizardVer"` // версия мастера, которую человек прошёл (2 — «стол»)
-	SeenInit    bool     `json:"seenInit"`
-	LibraryDir  string   `json:"libraryDir,omitempty"` // своя папка для библиотеки IPA ("" — обычная)
-	SeenIDs     []string `json:"seenIds,omitempty"`    // приложения каталога, которые человек уже видел
-	NetMode     string   `json:"netMode,omitempty"`    // поиск телефонов: cable | auto (по умолчанию) | both
+	Theme        string             `json:"theme"` // auto | light | dark
+	GuideSeen    bool               `json:"guideSeen"`
+	ThanksShown  bool               `json:"thanksShown"`
+	WizardDone   bool               `json:"wizardDone"`
+	TourSeen     bool               `json:"tourSeen"`  // экскурсию по программе уже показывали
+	WizardVer    int                `json:"wizardVer"` // версия мастера, которую человек прошёл (2 — «стол»)
+	SeenInit     bool               `json:"seenInit"`
+	LibraryDir   string             `json:"libraryDir,omitempty"` // своя папка для библиотеки IPA ("" — обычная)
+	SeenIDs      []string           `json:"seenIds,omitempty"`    // приложения каталога, которые человек уже видел
+	NetMode      string             `json:"netMode,omitempty"`    // поиск телефонов: cable | auto (по умолчанию) | both
+	AutoPurchase AutoPurchaseConfig `json:"autoPurchase"`
 }
 
 type settingsStore struct {
