@@ -1,5 +1,5 @@
-// Своё окно программы «Дима Крохобор» на Mac.
-// Запускает основную программу (dimakrohobor) рядом в Contents/MacOS, получает от неё
+// Своё окно программы «NoSanctions» на Mac.
+// Запускает основную программу (nosanctions) рядом в Contents/MacOS, получает от неё
 // адрес страницы и показывает интерфейс во встроенном движке Safari (WKWebView).
 // Закрыли окно или нажали Cmd+Q — основная программа тоже завершается.
 import Cocoa
@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "Дима Крохобор"
+        window.title = "NoSanctions"
         window.backgroundColor = darkBG
         window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .darkAqua)
@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
             let w = min(1400, vf.width - 40), h = min(900, vf.height - 40)
             window.setFrame(NSRect(x: vf.midX - w / 2, y: vf.midY - h / 2, width: w, height: h), display: false)
         }
-        window.setFrameAutosaveName("DimaKrohoborMain")
+        window.setFrameAutosaveName("NoSanctionsMain")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         startServer()
@@ -48,14 +48,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
     // MARK: основная программа
 
     func startServer() {
-        guard let exe = Bundle.main.url(forAuxiliaryExecutable: "dimakrohobor") else {
-            fail("Не найден файл программы. Скачай «Дима Крохобор» заново.")
+        guard let exe = Bundle.main.url(forAuxiliaryExecutable: "nosanctions") else {
+            fail("Не найден файл программы. Скачай «NoSanctions» заново.")
             return
         }
         let p = Process()
         p.executableURL = exe
         var env = ProcessInfo.processInfo.environment
-        env["KROHOBOR_HOST"] = "1"
+        env["NOSANCTIONS_HOST"] = "1"
         p.environment = env
         let out = Pipe()
         p.standardOutput = out
@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
     func serverExited(_ code: Int32) {
         if quitting || attached { return }
         if pageURL == nil {
-            fail("Программа не запустилась (код \(code)). Напиши в чат канала «Дима Крохобор» — поможем.")
+            fail("Программа не запустилась (код \(code)). Проверь журнал программы.")
             return
         }
         NSApp.terminate(nil)
@@ -109,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
     func fail(_ msg: String) {
         quitting = true
         let a = NSAlert()
-        a.messageText = "Дима Крохобор"
+        a.messageText = "NoSanctions"
         a.informativeText = msg
         a.runModal()
         NSApp.terminate(nil)
@@ -226,14 +226,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let app = NSMenu()
-        app.addItem(withTitle: "О программе «Дима Крохобор»", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "О программе «NoSanctions»", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(NSMenuItem.separator())
-        app.addItem(withTitle: "Скрыть «Дима Крохобор»", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Скрыть «NoSanctions»", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let others = app.addItem(withTitle: "Скрыть остальные", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         others.keyEquivalentModifierMask = [.command, .option]
         app.addItem(withTitle: "Показать все", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         app.addItem(NSMenuItem.separator())
-        app.addItem(withTitle: "Завершить «Дима Крохобор»", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: "Завершить «NoSanctions»", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = app
 
         let editItem = NSMenuItem()

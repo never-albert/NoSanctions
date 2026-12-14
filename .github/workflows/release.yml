@@ -46,9 +46,9 @@ jobs:
         with:
           tag_name: v${{ needs.build.outputs.ver }}
           target_commitish: ${{ github.sha }}
-          name: Дима Крохобор ${{ needs.build.outputs.ver }}
+          name: NoSanctions v${{ needs.build.outputs.ver }}
           draft: true
-          body_path: NOTES.md
+          generate_release_notes: true
           files: |
             dist/*.dmg
             dist/*-windows.zip
