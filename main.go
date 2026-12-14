@@ -312,6 +312,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	var wg sync.WaitGroup
 	var driver string
+	var certsOK bool
 	var account interface{}
 	wg.Add(2)
 	go func() {
@@ -319,9 +320,11 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		if runtime.GOOS == "windows" {
 			ctx, cancel := s.ctx(r, 10*time.Second)
 			driver = s.driverStatus(ctx)
+			certsOK = certsInstalled(ctx)
 			cancel()
 		} else {
 			driver = "ok"
+			certsOK = true
 		}
 	}()
 	go func() {
@@ -336,6 +339,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}()
 	wg.Wait()
 	res["driver"] = driver
+	res["certsOK"] = certsOK
 	if account != nil {
 		res["account"] = account
 	}

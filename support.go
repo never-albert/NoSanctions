@@ -629,6 +629,9 @@ func (s *Server) runChecks(ctx context.Context) []Check {
 
 	// --- Драйвер ---
 	add(s.driverCheck(ctx))
+	if runtime.GOOS == "windows" {
+		add(s.certsCheck(ctx))
+	}
 
 	// --- Списки и папки ---
 	g = "Списки и папки"

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Сборка релиза «Дима Крохобор».
+"""Сборка релиза «NoSanctions».
 
 Использование:  python3 packaging/build.py <версия> <папка IPA_Downloader> <куда положить>
-Собирает: «Дима Крохобор.app» (универсальная программа для Apple Silicon и Intel),
+Собирает: «NoSanctions.app» (универсальная программа для Apple Silicon и Intel),
 папки и zip-архивы для Windows и Linux, скрипты «Собрать DMG.command» и «Проверить Intel-версию.command».
 """
 import os, shutil, stat, struct, subprocess, sys, zipfile
@@ -10,8 +10,8 @@ import os, shutil, stat, struct, subprocess, sys, zipfile
 VER, IPAD, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "packaging")
-NAME = "Дима Крохобор"
-SLUG = "DimaKrohobor"
+NAME = "NoSanctions"
+SLUG = "NoSanctions"
 
 
 def go_build(goos, goarch, out):
@@ -90,7 +90,7 @@ app = os.path.join(OUT, NAME + ".app")
 macos, res = os.path.join(app, "Contents", "MacOS"), os.path.join(app, "Contents", "Resources")
 os.makedirs(macos)
 os.makedirs(res)
-fat_macho([("arm64", os.path.join(tmp, "mac-arm64")), ("amd64", os.path.join(tmp, "mac-amd64"))], os.path.join(macos, "dimakrohobor"))
+fat_macho([("arm64", os.path.join(tmp, "mac-arm64")), ("amd64", os.path.join(tmp, "mac-amd64"))], os.path.join(macos, "nosanctions"))
 shutil.copy(os.path.join(PKG, "AppIcon.icns"), res)
 copy_files(os.path.join(res, "Files"))
 copy_main(res, ["macOS_arm64", "macOS_amd64"])
@@ -101,8 +101,8 @@ with open(os.path.join(app, "Contents", "Info.plist"), "w", encoding="utf-8") as
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>{NAME}</string>
   <key>CFBundleDisplayName</key><string>{NAME}</string>
-  <key>CFBundleIdentifier</key><string>tv.krohobor.app</string>
-  <key>CFBundleExecutable</key><string>dimakrohobor</string>
+  <key>CFBundleIdentifier</key><string>app.nosanctions</string>
+  <key>CFBundleExecutable</key><string>nosanctions</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{VER}</string>
@@ -130,7 +130,7 @@ if [ -f "mac-window/build-window.sh" ] && [ ! -f "$APP/Contents/MacOS/{NAME}" ];
 fi
 if ! codesign --force --deep --sign - "$APP"; then
   echo "Пересобираю универсальный файл системным lipo и пробую ещё раз…"
-  BIN="$APP/Contents/MacOS/dimakrohobor"; T=$(mktemp -d)
+  BIN="$APP/Contents/MacOS/nosanctions"; T=$(mktemp -d)
   lipo "$BIN" -thin x86_64 -output "$T/x" && lipo "$BIN" -thin arm64 -output "$T/a" && lipo -create "$T/x" "$T/a" -output "$BIN" && chmod +x "$BIN"
   codesign --force --deep --sign - "$APP" || exit 1
 fi
@@ -156,7 +156,7 @@ if ! /usr/bin/pgrep -q oahd; then
 fi
 echo "Важно: перед проверкой закрой обычную версию программы (ссылка «Закрыть программу» внизу страницы)."
 echo "Запускаю Intel-версию… В разделе «iPhone и проверка» должно быть написано «macOS amd64»."
-arch -x86_64 "./{NAME}.app/Contents/MacOS/dimakrohobor"
+arch -x86_64 "./{NAME}.app/Contents/MacOS/nosanctions"
 """
 shutil.copytree(os.path.join(PKG, "mac"), os.path.join(OUT, "mac-window"), dirs_exist_ok=True)
 for fname, body in [("Собрать DMG.command", dmg_script), ("Проверить Intel-версию.command", intel_script)]:
@@ -188,9 +188,9 @@ BEGIN
   BEGIN
     BLOCK "041904B0"
     BEGIN
-      VALUE "CompanyName", "Дима Крохобор"
-      VALUE "FileDescription", "Дима Крохобор — возврат приложений на iPhone"
-      VALUE "ProductName", "Дима Крохобор"
+      VALUE "CompanyName", "NoSanctions"
+      VALUE "FileDescription", "NoSanctions — возврат приложений на iPhone"
+      VALUE "ProductName", "NoSanctions"
       VALUE "ProductVersion", "{VER}"
       VALUE "FileVersion", "{VER}"
       VALUE "LegalCopyright", "MIT"
@@ -212,7 +212,7 @@ END
 syso = make_syso()
 
 # ---------- Windows и Linux ----------
-for goos, arch_dir, exe in [("windows", "windows_amd64", SLUG + ".exe"), ("linux", "linux_amd64", "dimakrohobor")]:
+for goos, arch_dir, exe in [("windows", "windows_amd64", SLUG + ".exe"), ("linux", "linux_amd64", "nosanctions")]:
     d = os.path.join(OUT, f"{SLUG}-{VER}-{goos}")
     os.makedirs(d)
     go_build(goos, "amd64", os.path.join(d, exe))

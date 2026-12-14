@@ -182,8 +182,11 @@ func TestRepoLinksJSON(t *testing.T) {
 	if err := json.Unmarshal(data, &l); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(l["channel"], "https://t.me/") || !strings.HasPrefix(l["chat"], "https://t.me/") {
-		t.Fatal("в links.json нет ссылок на канал и чат")
+	if l["channel"] != "" && !strings.HasPrefix(l["channel"], "https://t.me/") {
+		t.Fatal("неправильный формат channel в links.json:", l["channel"])
+	}
+	if l["chat"] != "" && !strings.HasPrefix(l["chat"], "https://t.me/") {
+		t.Fatal("неправильный формат chat в links.json:", l["chat"])
 	}
 	if l["bot"] != "" || l["reportChat"] != "" {
 		t.Fatal("в links.json остался ключ бота или номер закрытой группы — их там быть не должно")

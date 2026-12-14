@@ -966,7 +966,7 @@ function renderMenu() {
 async function loadStatus(quick) {
   try {
     const s = await api('/api/status' + (quick ? '?quick=1' : ''));
-    S.os = s.os; S.chat = s.chat; S.channel = s.channel || S.channel; S.settings = Object.assign(S.settings, s.settings || {}); S.version = s.version; if (!quick) S.driver = s.driver || 'ok';
+    S.os = s.os; S.chat = s.chat; S.channel = s.channel || S.channel; S.settings = Object.assign(S.settings, s.settings || {}); S.version = s.version; if (!quick) { S.driver = s.driver || 'ok'; S.certsOK = !!s.certsOK; }
     applyTheme();
     $('verLbl').textContent = 'версия ' + s.version; $('verTxt').textContent = s.version;
     if (s.toolError) S.toolError = s.toolError;
@@ -1576,7 +1576,7 @@ async function loadChecks() {
     const r = await api('/api/checks'); let g = '';
     S.checksHTML = r.checks.map(c => {
       const head = c.group !== g ? `<div class="cgroup">${esc(g = c.group)}</div>` : '';
-      const act = c.action === 'install-driver' ? '<button class="btn sm" onclick="installDriver()">Установить драйвер Apple</button>' : '';
+      const act = c.action === 'install-driver' ? '<button class="btn sm" onclick="installDriver()">Установить драйвер Apple</button>' : c.action === 'install-certs' ? '<button class="btn sm" onclick="installCerts()">Установить сертификаты</button>' : '';
       return head + `<div class="check ${c.ok ? 'ok' : c.warn ? 'warn' : 'bad'}"><span class="d">${c.ok ? '✓' : '!'}</span><b>${esc(c.name)}</b><div class="s">${esc(c.info)}${c.hint ? `<div class="h">${esc(c.hint)}</div>` : ''}</div><div>${act}</div></div>`;
     }).join('');
     S.sysInfo = (r.system || []).join('\n');
@@ -1853,7 +1853,7 @@ async function pollJobs() {
     // программа перезапускается новой версией и откроет новое окно — старое закрываем (на Mac окно своё, оно закроется само)
     if (j.title === 'Обновление программы' && j.status === 'done' && S.os !== 'darwin') { toast('Обновлено', 'Программа перезапускается — окно откроется заново', {icon:ICON_OK, color:'var(--ok)'}); setTimeout(() => window.close(), 400); }
     if (j.title === 'Установка драйвера iPhone') loadStatus().then(() => { renderHome(); renderDevList(); if (S.wiz) renderWizard(); });
-    if (j.title === 'Установка сертификатов') { if (j.status === 'done') S.certsOK = true; if (S.wiz) renderWizard(); }
+    if (j.title === 'Установка сертификатов') { if (j.status === 'done') S.certsOK = true; loadStatus().then(() => { S.checksHTML = ''; renderDevList(); if (S.wiz) renderWizard(); }); }
     if (first) return;
     const nm = j.title.replace(/^(Загрузка|Установка): /, '');
     if (j.title === 'Установка драйвера iPhone') { if (j.status === 'done') toast('Драйвер Apple установлен', 'Подключи iPhone. Если не видно — перезагрузи компьютер', {icon:ICON_OK, color:'var(--ok)'}); return; }
@@ -2255,7 +2255,7 @@ function tourDemoOff() {
 let tourAud = [], tourPlayer = null, tourSound = false;
 try { tourSound = localStorage.getItem('tourSound') === '1'; } catch (e) {}
 async function tourProbe() {
-  tourAud = await Promise.all(TOUR.map((_, i) => fetch('tour/' + (i + 1) + '.mp3', {method:'HEAD'}).then(r => r.ok && /audio|mpeg|octet/i.test(r.headers.get('content-type') || 'audio')).catch(() => false)));
+  tourAud = TOUR.map(() => false);
 }
 function tourStopVoice() { if (tourPlayer) { try { tourPlayer.pause(); } catch (e) {} tourPlayer = null; } }
 function tourVoice() {

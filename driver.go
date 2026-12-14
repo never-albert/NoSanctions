@@ -240,6 +240,29 @@ func (s *Server) installCerts(c *JobCtl) (string, error) {
 	return "Корневые сертификаты установлены.", nil
 }
 
+func certsInstalled(ctx context.Context) bool {
+	if runtime.GOOS != "windows" {
+		return true
+	}
+	cmd := exec.CommandContext(ctx, "certutil", "-store", "Root", "Russian Trusted Root CA")
+	hideWindow(cmd)
+	return cmd.Run() == nil
+}
+
+func (s *Server) certsCheck(ctx context.Context) Check {
+	g := "Драйвер iPhone"
+	if certsInstalled(ctx) {
+		return Check{Group: g, Name: "Корневые сертификаты (Минцифры)", OK: true, Info: "Установлены в системе"}
+	}
+	return Check{
+		Group:  g,
+		Name:   "Корневые сертификаты (Минцифры)",
+		Info:   "Не найдены",
+		Hint:   "Установи корневые сертификаты (UpdRootsCert) для корректной работы защищённых соединений.",
+		Action: "install-certs",
+	}
+}
+
 func saveBody(resp *http.Response, dst string, c *JobCtl) error {
 	defer resp.Body.Close()
 	f, err := os.Create(dst)
