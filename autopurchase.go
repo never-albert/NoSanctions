@@ -82,9 +82,9 @@ func (ap *autoPurchaser) Trigger() {
 func (s *Server) normalizeAutoPurchase(cfg AutoPurchaseConfig) AutoPurchaseConfig {
 	if cfg.IntervalMinutes <= 0 {
 		cfg.IntervalMinutes = 60
-	}
-	if !cfg.AllCategories && len(cfg.Categories) == 0 {
-		cfg.AllCategories = true
+		if len(cfg.Categories) == 0 {
+			cfg.AllCategories = true
+		}
 	}
 	return cfg
 }
@@ -181,6 +181,10 @@ func (s *Server) runAutoPurchaseOnce(ctx context.Context, cfg AutoPurchaseConfig
 	catSet := map[string]bool{}
 	for _, c := range cfg.Categories {
 		catSet[c] = true
+	}
+	if !cfg.AllCategories && len(catSet) == 0 {
+		s.ap.addLog("Пропуск: не выбрано ни одной категории")
+		return
 	}
 
 	entries := s.catalog.Entries()
