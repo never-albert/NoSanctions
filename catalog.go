@@ -20,9 +20,10 @@ import (
 )
 
 const (
-	// Каталог Димы — подставить настоящий репозиторий, когда он появится.
-	CatalogURL      = "https://raw.githubusercontent.com/" + UpdateRepo + "/main/catalog.txt"
-	AvailabilityURL = "https://raw.githubusercontent.com/" + UpdateRepo + "/data/availability.json"
+	// Каталог и статусы доступности подтягиваются из оригинального репозитория krohobor,
+	// а ссылки и обновления — из нашего репозитория (UpdateRepo).
+	CatalogURL      = "https://raw.githubusercontent.com/krohoborapp/krohobor/main/catalog.txt"
+	AvailabilityURL = "https://raw.githubusercontent.com/krohoborapp/krohobor/data/availability.json"
 	LinksURL        = "https://raw.githubusercontent.com/" + UpdateRepo + "/main/links.json"
 	AppsListURL     = "https://raw.githubusercontent.com/kda2495/IPA_Downloader/refs/heads/main/Files/AppsList.txt"
 )
