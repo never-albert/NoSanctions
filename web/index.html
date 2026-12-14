@@ -1495,7 +1495,7 @@ function renderPurchases() {
   const mode = S.purchasesLoading ? S.purchasesLoading.mode : S.purchases ? S.purchMode : '';
   const savedAt = !S.purchasesLoading && S.purchases && S.purchSaved ? new Date(S.purchSaved * 1000) : null;
   $('pTools').innerHTML = `<div class="seg"><button class="${mode === '90' ? 'on' : ''}" onclick="loadPurchases(false)" ${busy ? 'disabled' : ''}>За 90 дней</button><button class="${mode === 'all' ? 'on' : ''}" onclick="loadPurchases(true)" ${busy ? 'disabled' : ''}>Вся история</button></div><input class="field" id="pf" placeholder="Фильтр" oninput="renderPurchaseList()" style="flex:1;max-width:240px">${S.devApps ? '<button class="btn ghost" onclick="updateAllOld()">Обновить всё устаревшее</button>' : ''}<button class="btn ghost" onclick="$('listPick').click()" title="Выбери файл .txt со списком приложений (в каждой строке «Название: номер»). Покажу, какие из них есть на твоём Apple ID, и ты скачаешь их разом">Скачать по списку из файла…</button>${savedAt ? `<span style="color:var(--faint);font-size:12.5px;width:100%">Список от ${savedAt.toLocaleDateString('ru-RU')} ${savedAt.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})}. Купил что-то новое — нажми ещё раз, список обновится.</span>` : ''}`;
-  const tabs = S.devApps ? [['all','Все'],['missing','Нет на iPhone'],['on','На iPhone'],['old','Можно обновить'],['gone','Удалённые из App Store']] : [['all','Все'],['gone','Удалённые из App Store']];
+  const tabs = S.devApps ? [['all','Все'],['missing','Нет на iPhone'],['on','На iPhone'],['old','Можно обновить'],['gone','Удалённые из App Store'],['masked','Маскированные']] : [['all','Все'],['gone','Удалённые из App Store'],['masked','Маскированные']];
   $('pTabs').innerHTML = S.purchases && !(S.purchasesLoading && S.purchasesLoading.mode !== 'all') ? tabs.map(([k, l]) => `<button class="chip ${S.ptab === k ? 'on' : ''}" onclick="S.ptab='${k}';renderPurchases()">${l}</button>`).join('') : '';
   const b = $('pBody');
   if (S.purchasesLoading && S.purchasesLoading.mode === 'all') { b.innerHTML = '<div id="pProg"></div><div id="pList"></div>'; renderPurchProgress(); renderPurchaseList(); }
@@ -1511,6 +1511,7 @@ function renderPurchaseList() {
     if (f && !norm(a.name).includes(f)) return false;
     const st = devState(a), inf = S.info[a.id];
     if (S.ptab === 'gone') return inf && inf.known && !inf.inStore;
+    if (S.ptab === 'masked') return !!maskOf(a.id);
     if (S.ptab === 'missing') return st && st.k === 'missing';
     if (S.ptab === 'on') return st && st.k !== 'missing';
     if (S.ptab === 'old') return st && st.k === 'old';
