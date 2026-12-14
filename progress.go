@@ -23,10 +23,13 @@ import (
 )
 
 type JobCtl struct {
-	jobs *Jobs
-	job  *Job
-	mu   sync.Mutex
-	last time.Time // когда последний раз пришёл процент от самой утилиты
+	jobs      *Jobs
+	job       *Job
+	mu        sync.Mutex
+	last      time.Time // когда последний раз пришёл процент от самой утилиты
+	dlPct     int       // -1, если PROGRESS:N ещё не приходил
+	hasDlPct  bool
+	dlPctGrow time.Time
 }
 
 // Queue/Run — задача ждёт своей очереди (одновременно качаются не больше двух приложений).
@@ -152,7 +155,15 @@ var installStages = map[string]string{
 // downloadLine разбирает строку прогресса ipatool: « 42% ... (120 MB/290 MB, 8.4 MB/s)» или «PROGRESS:42».
 func (c *JobCtl) downloadLine(line string) bool {
 	if m := reProgressTag.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-		// ipatool-cpp печатает только PROGRESS:N без скорости — не засоряем журнал и даём watchDownload считать скорость по байтам
+		p, _ := strconv.Atoi(m[1])
+		c.mu.Lock()
+		if !c.hasDlPct || p > c.dlPct {
+			c.dlPct = p
+			c.hasDlPct = true
+			c.dlPctGrow = time.Now()
+		}
+		c.last = time.Now()
+		c.mu.Unlock()
 		return true
 	}
 	m := rePercent.FindStringSubmatch(line)
@@ -215,12 +226,14 @@ func fmtSpeed(bytesPerSec float64) string {
 	return "0 КБ/с"
 }
 
-// watchDownload раз в секунду считает размер папки загрузки. Если сама утилита
-// процент не печатает (Windows), прогресс берётся отсюда.
+// watchDownload раз в секунду считает прогресс и скорость загрузки.
+// На Windows ipatool-cpp заранее выделяет весь файл на диске и печатает PROGRESS:N —
+// тогда скорость и скачанные мегабайты считаем по изменению PROGRESS:N и размеру файла.
 func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64, onStall ...func()) {
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	var prev int64
+	prevPct := -1
 	prevT := time.Now()
 	lastGrow := time.Now()
 	speed := 0.0
@@ -231,6 +244,61 @@ func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64,
 			return
 		case now := <-t.C:
 			size := dirSize(dir)
+			total := atomic.LoadInt64(totalPtr)
+			if total <= 0 && size > 0 {
+				total = size
+			}
+
+			c.mu.Lock()
+			hasPct := c.hasDlPct
+			pct := c.dlPct
+			pctAt := c.dlPctGrow
+			c.mu.Unlock()
+
+			if hasPct {
+				if prevPct < 0 {
+					prevPct = pct
+					prevT = now
+					lastGrow = pctAt
+				}
+				dt := now.Sub(prevT).Seconds()
+				if pct > prevPct && dt > 0 {
+					lastGrow = pctAt
+					stalledFired = false
+					if total > 0 {
+						cur := float64(total) * float64(pct-prevPct) / 100.0 / dt
+						if speed == 0 {
+							speed = cur
+						} else {
+							speed = speed*0.6 + cur*0.4
+						}
+					}
+					prevPct = pct
+					prevT = now
+				} else if now.Sub(lastGrow) > 6*time.Second {
+					speed = speed * 0.5
+					if speed < 512 {
+						speed = 0
+					}
+				}
+
+				sp := fmtSpeed(speed)
+				if speed == 0 && now.Sub(lastGrow) > 20*time.Second {
+					sp = "нет ответа от сервера…"
+					if !stalledFired && len(onStall) > 0 && onStall[0] != nil && now.Sub(lastGrow) > 45*time.Second {
+						stalledFired = true
+						onStall[0]()
+					}
+				}
+				if total > 0 {
+					doneBytes := total * int64(pct) / 100
+					c.Progress(float64(pct), fmt.Sprintf("Скачано %s из %s · %s", mb(doneBytes), mb(total), sp))
+				} else {
+					c.Progress(float64(pct), fmt.Sprintf("Скачиваю: %d%% · %s", pct, sp))
+				}
+				continue
+			}
+
 			dt := now.Sub(prevT).Seconds()
 			if size > prev {
 				lastGrow = now
@@ -256,11 +324,10 @@ func (c *JobCtl) watchDownload(ctx context.Context, dir string, totalPtr *int64,
 			if size == 0 {
 				continue
 			}
-			total := atomic.LoadInt64(totalPtr)
 			sp := fmtSpeed(speed)
-			if speed == 0 && now.Sub(lastGrow) > 15*time.Second {
+			if speed == 0 && now.Sub(lastGrow) > 20*time.Second {
 				sp = "нет ответа от сервера…"
-				if !stalledFired && len(onStall) > 0 && onStall[0] != nil && now.Sub(lastGrow) > 25*time.Second {
+				if !stalledFired && len(onStall) > 0 && onStall[0] != nil && now.Sub(lastGrow) > 45*time.Second {
 					stalledFired = true
 					onStall[0]()
 				}
