@@ -1350,6 +1350,20 @@ func main() {
 			logf("ночная проверка каталога: %d приложений", n)
 		}
 	}()
+	// Каждые 15 минут обновляем каталог, подборку и статусы удалённых/маскированных приложений
+	go func() {
+		t := time.NewTicker(15 * time.Minute)
+		defer t.Stop()
+		for range t.C {
+			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+			s.catalog.Load(ctx, s)
+			data := fetchCached(ctx, AvailabilityURL, filepath.Join(s.cfgDir, "availability.json"), filepath.Join(s.files, "availability.json"))
+			if n := mergeAvailability(data); n > 0 {
+				logf("обновление каталога (15м): %d приложений", n)
+			}
+			cancel()
+		}
+	}()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
