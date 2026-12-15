@@ -231,6 +231,10 @@ func (s *Server) runAutoPurchaseOnce(ctx context.Context, cfg AutoPurchaseConfig
 		err := s.tools.Purchase(pCtx, e.ID)
 		cancelP()
 
+		label := e.Name
+		if e.Store != "" && e.Brand != "" {
+			label = fmt.Sprintf("%s → маскировка «%s»", e.Brand, e.Store)
+		}
 		s.ap.mu.Lock()
 		s.ap.state.CheckedCount++
 		if err == nil {
@@ -238,7 +242,7 @@ func (s *Server) runAutoPurchaseOnce(ctx context.Context, cfg AutoPurchaseConfig
 			s.ap.state.PurchasedCount++
 			s.ap.saveDoneLocked()
 			s.ap.mu.Unlock()
-			s.ap.addLog(fmt.Sprintf("✓ Привязано к Apple ID: %s (%s)", e.Name, e.ID))
+			s.ap.addLog(fmt.Sprintf("✓ Привязано к Apple ID: %s (%s)", label, e.ID))
 		} else {
 			low := strings.ToLower(err.Error())
 			if strings.Contains(low, "login") || strings.Contains(low, "auth") || strings.Contains(low, "password") || strings.Contains(low, "2fa") {
@@ -247,11 +251,15 @@ func (s *Server) runAutoPurchaseOnce(ctx context.Context, cfg AutoPurchaseConfig
 				s.ap.addLog("Остановлено: требуется повторный вход в Apple ID")
 				return
 			}
-			// Платное или недоступное в регионе — запоминаем, чтобы не дёргать каждый час
+			// Платное, уже куплено или недоступно в регионе — запоминаем, чтобы не дёргать каждый час
 			s.ap.doneIDs[e.ID] = true
 			s.ap.saveDoneLocked()
 			s.ap.mu.Unlock()
-			s.ap.addLog(fmt.Sprintf("— Пропущено: %s (%s)", e.Name, err.Error()))
+			if strings.Contains(low, "license already exists") || strings.Contains(low, "already purchased") {
+				s.ap.addLog(fmt.Sprintf("✓ Уже есть в Apple ID: %s (%s)", label, e.ID))
+			} else {
+				s.ap.addLog(fmt.Sprintf("— Пропущено: %s (%s)", label, err.Error()))
+			}
 		}
 
 		select {

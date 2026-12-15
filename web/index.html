@@ -1674,7 +1674,7 @@ function renderAutoPurchase() {
         </div>
       </div>
       ${!cfg.allCategories ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--line)">
-        ${cats.length ? cats.map(c => `<label class="chip ${sel.has(c.name) ? 'on' : ''}" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" ${sel.has(c.name) ? 'checked' : ''} onchange="apToggleCat(${js(c.name)}, this.checked)"><span>${esc(c.name)}</span><i>${c.count}</i></label>`).join('') : '<span style="color:var(--muted);font-size:13px">Категории ещё загружаются…</span>'}
+        ${cats.length ? cats.map(c => { const nm = typeof c === 'string' ? c : (c.name || ''); const cnt = (S.catalog && S.catalog.brands) ? S.catalog.brands.filter(b => b.category === nm).length : 0; return `<label class="chip ${sel.has(nm) ? 'on' : ''}" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" ${sel.has(nm) ? 'checked' : ''} onchange="apToggleCat(${js(nm)}, this.checked)"><span>${esc(nm)}</span>${cnt ? `<i>${cnt}</i>` : ''}</label>`; }).join('') : '<span style="color:var(--muted);font-size:13px">Категории ещё загружаются…</span>'}
       </div>` : ''}
     </div>
     <div class="hcard">
