@@ -1634,7 +1634,7 @@ function apToggleCat(cat, checked) {
 }
 function renderAutoPurchase() {
   const el = $('apBody'); if (!el || !S.ap) return;
-  const cfg = S.ap.config || {enabled:false, allCategories:true, categories:[], intervalMinutes:60};
+  const cfg = S.ap.config || {enabled:false, allCategories:true, onlyMasked:true, categories:[], intervalMinutes:60};
   const st = S.ap.state || {};
   const cats = (S.catalog && S.catalog.categories) ? S.catalog.categories : [];
   const sel = new Set(cfg.categories || []);
@@ -1660,7 +1660,14 @@ function renderAutoPurchase() {
     </div>
     <div class="hcard" style="margin-bottom:14px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
-        <div><b>Какие приложения мониторить</b><div style="color:var(--muted);font-size:13px">Выбери все категории или только нужные (например, Банки)</div></div>
+        <div><b>Какие приложения мониторить</b><div style="color:var(--muted);font-size:13px">По умолчанию привязываются только маскировки (приложения под другим названием)</div></div>
+        <div class="seg">
+          <button class="${cfg.onlyMasked ? 'on' : ''}" onclick="saveAutoPurchase({onlyMasked:true})">Только маскированные</button>
+          <button class="${!cfg.onlyMasked ? 'on' : ''}" onclick="saveAutoPurchase({onlyMasked:false})">Все подряд</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line);margin-bottom:10px">
+        <div><b>Категории</b><div style="color:var(--muted);font-size:13px">Выбери все категории или только нужные (например, Банки)</div></div>
         <div class="seg">
           <button class="${cfg.allCategories ? 'on' : ''}" onclick="saveAutoPurchase({allCategories:true})">Вообще все</button>
           <button class="${!cfg.allCategories ? 'on' : ''}" onclick="saveAutoPurchase({allCategories:false})">По категориям</button>

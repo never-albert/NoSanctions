@@ -82,6 +82,7 @@ func (ap *autoPurchaser) Trigger() {
 func (s *Server) normalizeAutoPurchase(cfg AutoPurchaseConfig) AutoPurchaseConfig {
 	if cfg.IntervalMinutes <= 0 {
 		cfg.IntervalMinutes = 60
+		cfg.OnlyMasked = true
 		if len(cfg.Categories) == 0 {
 			cfg.AllCategories = true
 		}
@@ -195,6 +196,9 @@ func (s *Server) runAutoPurchaseOnce(ctx context.Context, cfg AutoPurchaseConfig
 			continue
 		}
 		seen[e.ID] = true
+		if cfg.OnlyMasked && e.Store == "" {
+			continue
+		}
 		if !cfg.AllCategories && !catSet[e.Category] {
 			continue
 		}
@@ -263,6 +267,7 @@ func (s *Server) handleAutoPurchase(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Enabled         *bool    `json:"enabled"`
 			AllCategories   *bool    `json:"allCategories"`
+			OnlyMasked      *bool    `json:"onlyMasked"`
 			Categories      []string `json:"categories"`
 			IntervalMinutes *int     `json:"intervalMinutes"`
 			RunNow          bool     `json:"runNow"`
@@ -277,6 +282,9 @@ func (s *Server) handleAutoPurchase(w http.ResponseWriter, r *http.Request) {
 			}
 			if req.AllCategories != nil {
 				x.AutoPurchase.AllCategories = *req.AllCategories
+			}
+			if req.OnlyMasked != nil {
+				x.AutoPurchase.OnlyMasked = *req.OnlyMasked
 			}
 			if req.Categories != nil {
 				x.AutoPurchase.Categories = req.Categories

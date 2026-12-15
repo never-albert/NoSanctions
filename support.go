@@ -175,6 +175,7 @@ func logTail(n int) []string {
 type AutoPurchaseConfig struct {
 	Enabled         bool     `json:"enabled"`
 	AllCategories   bool     `json:"allCategories"`
+	OnlyMasked      bool     `json:"onlyMasked"`
 	Categories      []string `json:"categories,omitempty"`
 	IntervalMinutes int      `json:"intervalMinutes"`
 }
