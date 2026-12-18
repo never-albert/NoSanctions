@@ -191,6 +191,8 @@ type Settings struct {
 	LibraryDir   string             `json:"libraryDir,omitempty"` // своя папка для библиотеки IPA ("" — обычная)
 	SeenIDs      []string           `json:"seenIds,omitempty"`    // приложения каталога, которые человек уже видел
 	NetMode      string             `json:"netMode,omitempty"`    // поиск телефонов: cable | auto (по умолчанию) | both
+	NewsClosed   string             `json:"newsClosed,omitempty"` // версия, плашку «Что нового» которой человек закрыл крестиком
+	SeenNews     string             `json:"seenNews,omitempty"`   // версия, «Что нового» которой человек уже видел в программе
 	AutoPurchase AutoPurchaseConfig `json:"autoPurchase"`
 }
 

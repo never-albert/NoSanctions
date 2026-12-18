@@ -7,6 +7,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -43,10 +44,11 @@ type Server struct {
 	tools     *Tools
 	toolErr   string
 	token     string
-	authMu    sync.RWMutex  // вход/выход — эксклюзивно, остальные команды ipatool — параллельно
-	loginSess *loginSession // вход, который ждёт код подтверждения
-	loginBG   loginBG       // текущий вход, идущий в фоне
-	jobs      *Jobs
+	authMu      sync.RWMutex  // вход/выход — эксклюзивно, остальные команды ipatool — параллельно
+	parkedEmail string        // аккаунт, который убрали в запас на время входа в другой (вернём, если вход не вышел)
+	loginSess   *loginSession // вход, который ждёт код подтверждения
+	loginBG     loginBG       // текущий вход, идущий в фоне
+	jobs        *Jobs
 
 	purchMu    sync.Mutex
 	purchCache map[string][]StoreApp
@@ -398,6 +400,15 @@ func (s *Server) runLogin(parent context.Context, email, password, code string) 
 	if parent.Err() != nil { // пока ждали очередь, вход уже отменили
 		return LoginResult{Error: "cancelled", Hint: "Вход отменён."}
 	}
+	// Входим в другой аккаунт, когда уже есть вошедший: прежний прячем в запас, чтобы потом переключиться без пароля.
+	if code == "" {
+		s.parkedEmail = ""
+		if cur := s.tools.AuthInfo(parent); cur.LoggedIn && !strings.EqualFold(cur.Email, email) {
+			if err := parkAccount(cur); err == nil {
+				s.parkedEmail = cur.Email
+			}
+		}
+	}
 	var res LoginResult
 	switch {
 	case code != "" && s.loginSess != nil && strings.EqualFold(s.loginSess.email, email):
@@ -430,6 +441,17 @@ func (s *Server) runLogin(parent context.Context, email, password, code string) 
 	} else if res.OK {
 		logf("вход выполнен")
 	}
+	// Не вышло войти в новый — возвращаем тот, что был (если ждём код, оставляем как есть)
+	if !res.OK && !res.NeedCode && s.parkedEmail != "" {
+		if !s.tools.AuthInfo(parent).LoggedIn {
+			clearActiveFiles()
+			_ = unparkAccount(s.parkedEmail)
+		}
+		s.parkedEmail = ""
+	}
+	if res.OK {
+		s.parkedEmail = ""
+	}
 	s.purchMu.Lock()
 	s.purchCache = map[string][]StoreApp{}
 	s.purchMu.Unlock()
@@ -445,6 +467,76 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := s.ctx(r, 30*time.Second)
 	defer cancel()
 	s.tools.Logout(ctx)
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+func (s *Server) clearPurchCache() {
+	s.purchMu.Lock()
+	s.purchCache = map[string][]StoreApp{}
+	s.purchMu.Unlock()
+}
+
+// список сохранённых (неактивных) аккаунтов
+func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
+	list := SavedAccounts()
+	if list == nil {
+		list = []SavedAccount{}
+	}
+	writeJSON(w, map[string]interface{}{"accounts": list})
+}
+
+func (s *Server) handleAccountSwitch(w http.ResponseWriter, r *http.Request) {
+	if !s.needTools(w) {
+		return
+	}
+	var req struct{ Email string }
+	if err := readBody(r, &req); err != nil || strings.TrimSpace(req.Email) == "" {
+		writeErr(w, http.StatusBadRequest, "не указан аккаунт")
+		return
+	}
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	ctx, cancel := s.ctx(r, 30*time.Second)
+	defer cancel()
+	if err := s.tools.SwitchAccount(ctx, req.Email); err != nil {
+		logf("переключение аккаунта не вышло: %v", err)
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	logf("переключился на другой аккаунт")
+	s.clearPurchCache()
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// «Добавить аккаунт»: текущий уходит в запас, окно показывает вход
+func (s *Server) handleAccountAdd(w http.ResponseWriter, r *http.Request) {
+	if !s.needTools(w) {
+		return
+	}
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	ctx, cancel := s.ctx(r, 30*time.Second)
+	defer cancel()
+	if _, err := s.tools.ParkActive(ctx); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.clearPurchCache()
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleAccountForget(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Email string }
+	if err := readBody(r, &req); err != nil || strings.TrimSpace(req.Email) == "" {
+		writeErr(w, http.StatusBadRequest, "не указан аккаунт")
+		return
+	}
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if err := ForgetAccount(req.Email); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
@@ -678,8 +770,13 @@ func (s *Server) handlePurchases(w http.ResponseWriter, r *http.Request) {
 	refresh := r.URL.Query().Get("refresh") == "1"
 	s.authMu.RLock()
 	defer s.authMu.RUnlock()
-	ctx, cancel := s.ctx(r, 10*time.Minute)
+	limit := 10 * time.Minute
+	if len(mode) == 4 {
+		limit = 2 * time.Minute // один год: если Apple молчит, пропускаем его и идём дальше
+	}
+	ctx, cancel := s.ctx(r, limit)
 	defer cancel()
+	started := time.Now()
 	acc := s.tools.AuthInfo(ctx)
 	key := acc.Email + "|" + mode
 	s.purchMu.Lock()
@@ -690,7 +787,11 @@ func (s *Server) handlePurchases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apps, err := s.tools.Purchases(ctx, mode)
+	logf("покупки (%s): %.1f с", mode, time.Since(started).Seconds())
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			err = errors.New("Apple не ответила вовремя")
+		}
 		writeErr(w, http.StatusBadGateway, withHint(err.Error()))
 		return
 	}
@@ -1388,6 +1489,10 @@ func main() {
 		"/api/login-cancel":    s.handleLoginCancel,
 		"/api/apple-link":      s.handleAppleLink,
 		"/api/logout":          s.handleLogout,
+		"/api/accounts":        s.handleAccounts,
+		"/api/account-switch":  s.handleAccountSwitch,
+		"/api/account-add":     s.handleAccountAdd,
+		"/api/account-forget":  s.handleAccountForget,
 		"/api/search":          s.handleSearch,
 		"/api/catalog":         s.handleCatalog,
 		"/api/list":            s.handleList,
@@ -1442,6 +1547,12 @@ func main() {
 				}
 				if v, ok := req["wizardVer"].(float64); ok {
 					st.WizardVer = int(v)
+				}
+				if v, ok := req["seenNews"].(string); ok && len(v) < 32 {
+					st.SeenNews = v
+				}
+				if v, ok := req["newsClosed"].(string); ok && len(v) < 32 {
+					st.NewsClosed = v
 				}
 				if v, ok := req["netMode"].(string); ok && (v == "cable" || v == "auto" || v == "both") {
 					st.NetMode = v
@@ -1676,5 +1787,47 @@ func (s *Server) handlePurchasesSaved(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(data)
+	_, _ = w.Write(sortSavedPurchases(data))
+}
+
+// sortSavedPurchases: сохранённый на диске список мог лечь в старом порядке (старые сверху) —
+// при чтении ставим свежие покупки наверх по датам. Нет дат у всех — отдаём как есть.
+func sortSavedPurchases(data []byte) []byte {
+	var f map[string]json.RawMessage
+	if json.Unmarshal(data, &f) != nil {
+		return data
+	}
+	var apps []json.RawMessage
+	if json.Unmarshal(f["apps"], &apps) != nil || len(apps) < 2 {
+		return data
+	}
+	times := make([]time.Time, len(apps))
+	for i, a := range apps {
+		var d struct {
+			Date string `json:"date"`
+		}
+		if json.Unmarshal(a, &d) != nil {
+			return data
+		}
+		tm, ok := parseAnyDate(d.Date)
+		if !ok {
+			return data
+		}
+		times[i] = tm
+	}
+	idx := make([]int, len(apps))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool { return times[idx[a]].After(times[idx[b]]) })
+	sorted := make([]json.RawMessage, len(apps))
+	for i, k := range idx {
+		sorted[i] = apps[k]
+	}
+	f["apps"], _ = json.Marshal(sorted)
+	out, err := json.Marshal(f)
+	if err != nil {
+		return data
+	}
+	return out
 }

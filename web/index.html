@@ -290,6 +290,16 @@ h2{margin:0;font:750 27px/1.15 var(--disp);letter-spacing:-.5px}
 .me:hover{background:var(--hover)}
 .av{width:34px;height:34px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:800;flex:none}
 .me.on .av{background:var(--y);color:var(--ink)}
+.wn{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hover)}
+.wn .tx{flex:1;min-width:0}.wn .tx b{display:block;font-size:14.5px}.wn .tx span{display:block;font-size:13px;opacity:.7;margin-top:2px}
+.me.multi.on{box-shadow:inset 0 0 0 2px var(--y);background:rgba(34,197,94,.10);position:relative}
+.me.multi.on::after{content:'активен';position:absolute;top:7px;right:10px;font-size:10.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--ink);background:var(--y);padding:2px 7px;border-radius:99px}
+.me.multi.on .who{padding-right:62px}
+.me.alt{padding:6px 10px;background:transparent;box-shadow:inset 0 0 0 1px var(--hover);margin-top:-2px;opacity:.82}
+.me.alt:hover{opacity:1;background:var(--hover)}
+.me.alt .av{width:28px;height:28px;font-size:13px;opacity:.85;background:var(--hover);color:var(--muted,inherit)}
+.me.alt .who b{font-size:13.5px}
+.me.alt.busy{opacity:.55;pointer-events:none}
 .me .who{min-width:0}
 .me .who b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me .who span{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -457,6 +467,9 @@ body.flying .float,body.flying #sres{backdrop-filter:none;-webkit-backdrop-filte
 .fld input{border:0;background:var(--card2);border-radius:11px;padding:12px 13px;outline:none}
 .fld input:focus{box-shadow:0 0 0 2px var(--y)}
 .code-in{font:750 26px var(--disp)!important;letter-spacing:10px;text-align:center}
+.accrow{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--hover)}
+.accrow .who{flex:1;min-width:0}.accrow .who b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.accrow .who span{font-size:12.5px;opacity:.65}
+.acch{font-size:12.5px;font-weight:700;opacity:.7;margin:12px 0 2px}
 .acts2{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
 .xbtn{width:34px;height:34px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:18px}
 .report{width:100%;min-height:200px;border:0;border-radius:12px;background:var(--card2);padding:12px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
@@ -626,6 +639,7 @@ body.tourall.flying .tlabel{opacity:0!important;transition:none}
 
   <section class="block" id="b-catalog"><div class="panel">
     <div class="head"><div class="grow"><h2>Российские приложения</h2><p class="lede">Банки, госсервисы, магазины — со всеми версиями, которые прячутся в App Store под другими названиями<button class="qtip" data-tip="Маскировка — сервис выпускает своё приложение под другим названием, чтобы его не удалили из App Store. Внутри то же приложение банка или магазина. В каталоге все маскировки собраны под настоящим названием.">?</button>. Каталог обновляется сам.</p></div><input class="field" id="cf" placeholder="Фильтр" style="width:190px" oninput="renderCatalogList()"></div>
+    <div id="catFresh"></div>
     <div class="chips" id="catChips"></div>
     <div class="legend" id="legendC"></div>
     <div class="scroll"><div class="cgrid" id="catGrid"><div class="empty"><span class="spin"></span> Загружаю каталог…</div></div></div>
@@ -665,6 +679,7 @@ body.tourall.flying .tlabel{opacity:0!important;transition:none}
 <nav class="float" id="menu">
   <div class="brand"><div class="mark">N</div><div><b>NoSanctions</b><small>by Never Albert · возврат приложений на iPhone</small></div></div>
   <button class="me" id="session" onclick="openAccount()"><span class="av" id="accAv">?</span><span class="who"><b id="accName">Проверяю…</b><span id="accMail">Apple ID</span></span></button>
+  <div id="accOthers"></div>
   <div id="navs"></div>
   <button class="nav allbtn" id="allBtn" onclick="showView(S.view==='all'?'home':'all')" title="Весь стол сразу. Клавиши: Esc или 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl"><b>Весь стол</b><span>общий план, нажми на блок</span></span></button>
   <button class="nav allbtn" id="replyNavBtn" onclick="openReplies()" style="display:none" title="Ответ Never Albert на твой отчёт"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/></svg><span class="lbl"><b>Ответ от Never Albert</b><span id="replyNavSub">прочитано</span></span><i class="rbadge" id="replyBadge" hidden></i></button>
@@ -691,11 +706,12 @@ body.tourall.flying .tlabel{opacity:0!important;transition:none}
 
 <div class="veil" id="askModal"><div class="sheet"><h3 id="askT"></h3><p class="lede" id="askS"></p><div class="acts2"><button class="btn ghost" onclick="closeModal('askModal')">Отмена</button><button class="btn" id="askOk"></button></div></div></div>
 <div class="veil" id="loginModal"><div class="sheet"><h3>Вход в Apple ID</h3><div id="loginBox"></div></div></div>
-<div class="veil" id="accModal"><div class="sheet"><h3 id="accTitle">Аккаунт</h3><p class="lede" id="accInfo"></p><div class="acts2"><button class="btn ghost" onclick="closeModal('accModal')">Закрыть</button><button class="btn" onclick="doLogout()">Выйти из Apple ID</button></div></div></div>
+<div class="veil" id="accModal"><div class="sheet"><h3 id="accTitle">Аккаунт</h3><p class="lede" id="accInfo"></p><div id="accList"></div><div class="acts2"><button class="btn ghost" onclick="doAddAccount()">Добавить аккаунт</button><button class="btn ghost" onclick="closeModal('accModal')">Закрыть</button><button class="btn" onclick="doLogout()">Выйти из Apple ID</button></div></div></div>
+<div class="veil" id="whatsModal"><div class="sheet wide"><h3 id="whatsT"></h3><div id="whatsBody"></div><div class="acts2"><button class="btn" onclick="closeModal('whatsModal')">Понятно</button></div></div></div>
 <div class="veil" id="instModal"><div class="sheet"><h3>Куда установить?</h3><p class="lede" id="instFile"></p><div id="instList"></div><div class="acts2"><button class="btn ghost" onclick="closeModal('instModal')">Закрыть</button></div></div></div>
 <div class="veil" id="helpModal"><div class="sheet wide" id="helpBody"></div></div>
 <div class="veil" id="regModal"><div class="sheet wide"><h3 id="regT">В каких странах доступно</h3><p class="lede" id="regS"></p><div id="regBody"></div><div class="acts2"><button class="btn ghost" id="regSite">Открыть на сайте</button><button class="btn" onclick="closeModal('regModal')">Закрыть</button></div></div></div>
-<div class="veil" id="replyModal"><div class="sheet"><h3>Ответ от Димы</h3><p class="lede" style="font-size:12.5px">Ты отправлял отчёт — Дима ответил на него.</p><div id="replyBody"></div><div class="acts2"><button class="btn ghost" onclick="window.open(S.chat||S.channel,'_blank','noopener')">Открыть чат</button><button class="btn" onclick="readReplies()">Понятно</button></div></div></div>
+<div class="veil" id="replyModal"><div class="sheet"><h3>Ответ от Never Albert</h3><p class="lede" style="font-size:12.5px">Ты отправлял отчёт — вот ответ.</p><div id="replyBody"></div><div class="acts2"><button class="btn" onclick="readReplies()">Понятно</button></div></div></div>
 <div class="veil" id="reportModal"><div class="sheet wide">
   <h3>Сообщить о проблеме</h3><p class="lede" id="reportLede">Программа собрала короткий отчёт. Пароля в нём нет, почта скрыта. Скопируй его и отправь в чат — там помогут.</p>
   <textarea class="report" id="reportText" readonly></textarea><p class="lede" id="reportFile" style="font-size:12.5px;margin-top:8px"></p>
@@ -988,6 +1004,7 @@ async function loadStatus(quick) {
     $('accMail').textContent = on ? hideMail(S.account.email) : 'нужен, чтобы скачивать';
     if (s.update && s.update.version) S.update = s.update;
     renderBanners();
+    if (!quick) paintSidebarAccounts();
   } catch (e) { $('accName').textContent = 'Нет связи с программой'; }
 }
 function renderBanners() {
@@ -1002,7 +1019,7 @@ function renderBanners() {
   if (changed && pos.home && !wizMode) { layout(); flyTo(camFor(S.view), 500); renderEdges(); }
 }
 function openAccount() {
-  if (S.account && S.account.loggedIn) { $('accTitle').textContent = REC ? 'Твой Apple ID' : (S.account.name || 'Аккаунт'); $('accInfo').textContent = hideMail(S.account.email) + (S.account.storefront ? ', регион ' + S.account.storefront : ''); openModal('accModal'); }
+  if (S.account && S.account.loggedIn) { $('accTitle').textContent = REC ? 'Твой Apple ID' : (S.account.name || 'Аккаунт'); $('accInfo').textContent = hideMail(S.account.email) + (S.account.storefront ? ', регион ' + S.account.storefront : ''); $('accList').innerHTML = ''; openModal('accModal'); paintSavedAccounts('accList', 'Перейти'); }
   else showLogin();
 }
 
@@ -1034,7 +1051,63 @@ function togglePw(p, b) {
   b.title = show ? 'Скрыть пароль' : 'Показать пароль'; b.setAttribute('aria-label', b.title); i.focus();
 }
 function toggleMail(p, b) { const i = $(p + 'Email'); i.classList.toggle('recmask'); b.classList.toggle('on', !i.classList.contains('recmask')); }
-function showLogin() { loginTok++; $('loginBox').innerHTML = loginFormHTML('m'); openModal('loginModal'); setTimeout(() => $('mEmail').focus(), 50); checkAppleLink(); }
+// другие Apple ID, в которые уже входили: переключение без пароля и кода
+function savedRowsHTML(list, label) {
+  return list.map(a => `<div class="accrow"><div class="who"><b>${esc(REC ? 'Аккаунт' : (a.name || hideMail(a.email)))}</b><span>${esc(hideMail(a.email))}${a.storefront ? ' · регион ' + esc(a.storefront) : ''}</span></div><button class="btn sm" data-e="${esc(a.email)}" onclick="doSwitch(this)">${label}</button><button class="btn ghost sm" title="Убрать из списка" data-e="${esc(a.email)}" onclick="doForget(this.dataset.e)">✕</button></div>`).join('');
+}
+async function paintSavedAccounts(id, label) {
+  let list = [];
+  try { list = (await api('/api/accounts')).accounts || []; } catch (e) {}
+  const el = $(id); if (!el) return;
+  el.innerHTML = list.length ? '<div class="acch">Другие аккаунты</div>' + savedRowsHTML(list, label) : '';
+}
+async function switchTo(email) {
+  try {
+    await api('/api/account-switch', {json:{email}});
+    closeModal('accModal'); closeModal('loginModal'); S.purchases = null; await loadStatus(); renderAll(); loadSavedPurchases();
+    toast('Аккаунт переключён', S.account && hideMail(S.account.email), {icon:ICON_OK, color:'var(--ok)'});
+    return true;
+  } catch (e) { toast('Не получилось переключить', e.message); return false; }
+  finally { paintSavedAccounts('accList', 'Перейти'); paintSavedAccounts('savedBox', 'Войти'); paintSidebarAccounts(); }
+}
+async function doSwitch(btn) {
+  const label = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  if (!(await switchTo(btn.dataset.e))) { btn.disabled = false; btn.textContent = label; }
+}
+function accOrderLoad() { try { return JSON.parse(localStorage.getItem('accOrder') || '[]'); } catch (e) { return []; } }
+async function paintSidebarAccounts() {
+  let list = [];
+  try { list = (await api('/api/accounts')).accounts || []; } catch (e) {}
+  const el = $('accOthers'); if (!el) return;
+  const ses = $('session');
+  const on = !!(S.account && S.account.loggedIn);
+  const multi = list.length > 0 && on;
+  if (ses) { ses.classList.toggle('multi', list.length > 0); ses.style.display = multi ? 'none' : ''; }
+  if (!multi) { el.innerHTML = list.map(a => accCardHTML(a, false)).join(''); return; }
+  const key = e => String(e || '').trim().toLowerCase();
+  const all = [{email: S.account.email, name: accWho(S.account), storefront: S.account.storefront || '', active: true}].concat(list);
+  let order = accOrderLoad().filter(e => all.some(a => key(a.email) === e));
+  all.forEach(a => { if (!order.includes(key(a.email))) order.push(key(a.email)); });
+  try { localStorage.setItem('accOrder', JSON.stringify(order)); } catch (e) {}
+  all.sort((x, y) => order.indexOf(key(x.email)) - order.indexOf(key(y.email)));
+  el.innerHTML = all.map(a => accCardHTML(a, !!a.active)).join('');
+}
+function accCardHTML(a, active) {
+  const nm = esc(REC ? 'Аккаунт' : (a.name || hideMail(a.email)));
+  const av = esc((REC ? 'А' : (a.name || a.email || '?').trim()[0] || '?').toUpperCase());
+  if (active) return `<button class="me multi on" title="Текущий аккаунт" onclick="openAccount()"><span class="av">${av}</span><span class="who"><b>${nm}</b><span>${esc(hideMail(a.email))}</span></span></button>`;
+  return `<button class="me alt" data-e="${esc(a.email)}" title="Перейти на этот аккаунт" onclick="this.classList.add('busy');switchTo(this.dataset.e)"><span class="av">${av}</span><span class="who"><b>${nm}</b><span>${a.storefront ? 'регион ' + esc(a.storefront) + ' · ' : ''}перейти</span></span></button>`;
+}
+async function doForget(email) {
+  if (!confirm('Убрать этот аккаунт из списка? Чтобы вернуться в него, понадобится снова ввести пароль и код.')) return;
+  try { await api('/api/account-forget', {json:{email}}); } catch (e) {}
+  paintSavedAccounts('accList', 'Перейти'); paintSavedAccounts('savedBox', 'Войти'); paintSidebarAccounts();
+}
+async function doAddAccount() {
+  await api('/api/account-add', {method:'POST'}).catch(()=>{});
+  closeModal('accModal'); S.purchases = null; await loadStatus(); renderAll(); paintSidebarAccounts(); showLogin();
+}
+function showLogin() { loginTok++; $('loginBox').innerHTML = '<div id="savedBox"></div>' + loginFormHTML('m'); openModal('loginModal'); setTimeout(() => $('mEmail').focus(), 50); checkAppleLink(); paintSavedAccounts('savedBox', 'Войти'); }
 // связь с сервером входа Apple: проверяется при открытии окна входа
 function linkHTML() {
   if (S.linkState === 'ok') return '<div class="note ok">✓ Связь с Apple есть</div>';
@@ -1086,14 +1159,14 @@ async function doLogin(e, p) {
     if (r.ok) { $(p + 'Pass').value = ''; await loadStatus(); S.purchases = null; loadSavedPurchases(); if (p === 'm') { closeModal('loginModal'); renderAll(); } else wizNext(); toast('Вход выполнен', S.account && hideMail(S.account.email), {icon:ICON_OK, color:'var(--ok)'}); return; }
     if (r.needCode) { $(p + 'Cred').hidden = true; $(p + 'CodeF').hidden = false; $(p + 'Code').focus(); $(p + 'Msg').innerHTML = '<div class="note">Apple просит код с твоих устройств — введи его, чтобы закончить вход.<br><span style="opacity:.8">Код не пришёл за минуту? Скорее всего, пароль неверный: Apple просит код даже при ошибке в пароле. <a class="lnk" href="#" onclick="event.preventDefault();loginBack(\'' + p + '\')">Проверить пароль</a></span></div>'; btn.textContent = 'Подтвердить'; btn.disabled = false; return; }
     if (r.error === 'cancelled') { $(p + 'Msg').innerHTML = '<div class="note">Вход отменён. Можно нажать «Войти» ещё раз.</div>'; if (!$(p + 'CodeF').hidden) { $(p + 'Code').value = ''; $(p + 'CodeF').hidden = true; $(p + 'Cred').hidden = false; } btn.disabled = false; btn.textContent = 'Войти'; return; }
-    $(p + 'Msg').innerHTML = '<div class="note err">' + esc(r.hint || r.error) + '<div style="margin-top:8px"><button type="button" class="btn ghost sm" onclick="openReport()">Не помогло — отправить отчёт Диме</button></div></div>';
+    $(p + 'Msg').innerHTML = '<div class="note err">' + esc(r.hint || r.error) + '<div style="margin-top:8px"><button type="button" class="btn ghost sm" onclick="openReport()">Не помогло — сохранить отчёт</button></div></div>';
     // не вышло на шаге с кодом — начинаем вход заново: старый код уже не действует
     if (!$(p + 'CodeF').hidden) { $(p + 'Code').value = ''; $(p + 'CodeF').hidden = true; $(p + 'Cred').hidden = false; btn.disabled = false; btn.textContent = 'Войти заново'; return; }
   } catch (err) { if (tok !== loginTok) return; $(p + 'Msg').innerHTML = '<div class="note err">' + esc(err.message) + '</div>'; }
   btn.disabled = false; btn.textContent = $(p + 'CodeF').hidden ? 'Войти' : 'Подтвердить';
 }
 function loginBack(p) { $(p + 'Code').value = ''; $(p + 'CodeF').hidden = true; $(p + 'Cred').hidden = false; $(p + 'Msg').innerHTML = ''; $(p + 'Btn').textContent = 'Войти'; $(p + 'Pass').focus(); $(p + 'Pass').select(); }
-async function doLogout() { await api('/api/logout', {method:'POST'}).catch(()=>{}); closeModal('accModal'); S.purchases = null; await loadStatus(); renderAll(); }
+async function doLogout() { await api('/api/logout', {method:'POST'}).catch(()=>{}); closeModal('accModal'); S.purchases = null; await loadStatus(); renderAll(); paintSidebarAccounts(); }
 function requireLogin() { if (S.account && S.account.loggedIn) return true; showLogin(); return false; }
 
 /* ================= обновления ================= */
@@ -1115,6 +1188,22 @@ function mdLite(t) {
   }
   return html + (list ? '</ul>' : '');
 }
+const NEWS = {
+  '1.0.5': [
+    {t:'Несколько Apple ID', d:'Второй аккаунт появляется в левом меню под первым — переключайся одним кликом, без пароля и кода. Добавить аккаунт: нажми на свой аккаунт слева.', b:'Показать', go: () => (S.account && S.account.loggedIn) ? openAccount() : showLogin()},
+    {t:'Авто-покупка маскировок', d:'Фоновый мониторинг и привязка новых маскированных приложений к Apple ID по выбранным категориям и интервалу.', b:'Показать', go: () => showView('autopurchase')},
+    {t:'В каких странах доступно приложение', d:'Открой любое приложение — в карточке есть кнопка, которая проверит все 175 магазинов App Store.', b:'Показать', go: () => { showView('home'); $('q').value = 'Сбер'; doSearch(); toast('Открой любое приложение', 'В карточке — кнопка «В каких странах доступно»'); }},
+    {t:'Новые маскировки и вкладка «✦ Новое»', d:'В каталоге появилась категория «✦ Новое» за последние 14 дней, а в «Моих покупках» — фильтр «Маскированные».', b:'Показать', go: () => showView('catalog')},
+    {t:'Автозапуск драйвера Windows', d:'Если драйвер Apple установлен, но служба остановлена — программа сама её запустит без скачивания iTunes.', b:'Показать', go: () => showView('device')}
+  ]
+};
+function openWhatsNew() {
+  const list = NEWS[S.version]; if (!list) return;
+  $('whatsT').textContent = 'Что нового в версии ' + S.version;
+  $('whatsBody').innerHTML = list.map((n, i) => `<div class="wn"><div class="tx"><b>${esc(n.t)}</b><span>${esc(n.d)}</span></div><button class="btn sm" onclick="goNews(${i})">${esc(n.b)}</button></div>`).join('');
+  openModal('whatsModal');
+}
+function goNews(i) { closeModal('whatsModal'); const n = (NEWS[S.version] || [])[i]; if (n) { n.go(); if (!S.newsHinted) { S.newsHinted = 1; setTimeout(() => toast('Список «Что нового» всегда под рукой', 'Кнопка «Помощь» → «Что нового в этой версии»'), 900); } } }
 async function openChangelog() {
   closeModal('helpModal');
   $('newsT').textContent = 'История версий';
@@ -1357,14 +1446,20 @@ const isNew = a => a.added && (Date.now() - new Date(a.added).getTime()) < 14*86
 function renderCatalog() {
   const c = S.catalog; if (!c) return;
   const counts = {}; c.brands.forEach(b => counts[b.category] = (counts[b.category]||0) + 1);
-  $('catChips').innerHTML = [['', 'Все', c.brands.length], ...c.categories.map(x => [x, x, counts[x]||0])].map(([k, l, n]) => `<button class="chip ${S.cat === k ? 'on' : ''}" onclick="S.cat=${js(k)};renderCatalog()">${esc(l)}<i>${n}</i></button>`).join('');
+  const nNew = c.brands.filter(b => b.apps.some(isNew)).length;
+  $('catChips').innerHTML = [['', 'Все', c.brands.length], ...(nNew ? [['__new', '✦ Новое', nNew]] : []), ...c.categories.map(x => [x, x, counts[x]||0])].map(([k, l, n]) => `<button class="chip ${S.cat === k ? 'on' : ''}" onclick="S.cat=${js(k)};renderCatalog()">${esc(l)}<i>${n}</i></button>`).join('');
   $('legendC').innerHTML = legendHTML;
   renderCatalogList();
 }
+function paintCatFresh() {
+  const el = $('catFresh'); if (!el) return;
+  el.innerHTML = S.fresh.length ? `<div class="banner float" style="position:static;margin:0 0 12px"><span class="grow"><b>${S.fresh.length === 1 ? 'Новая маскировка' : 'Новые маскировки'}:</b> ${esc(S.fresh.slice(0, 4).map(e => e.brand).join(', '))}${S.fresh.length > 4 ? ' и ещё ' + (S.fresh.length - 4) : ''}</span><button class="btn sm" onclick="openFresh()">Посмотреть, что нового</button></div>` : '';
+}
 function renderCatalogList() {
+  paintCatFresh();
   const c = S.catalog; if (!c) return;
   const f = norm($('cf').value || '');
-  const list = c.brands.map((b, i) => ({b, i})).filter(x => (!S.cat || x.b.category === S.cat) && (!f || norm(x.b.brand).includes(f) || x.b.apps.some(a => norm(a.name).includes(f))));
+  const list = c.brands.map((b, i) => ({b, i})).filter(x => (!S.cat || (S.cat === '__new' ? x.b.apps.some(isNew) : x.b.category === S.cat)) && (!f || norm(x.b.brand).includes(f) || x.b.apps.some(a => norm(a.name).includes(f))));
   const shown = list.slice(0, 240); let g = '', html = '';
   shown.forEach(({b, i}) => {
     if (!S.cat && !f && b.category !== g) { g = b.category; html += `<div class="ghead">${esc(g)}</div>`; }
@@ -1460,32 +1555,38 @@ async function loadPurchases(all) {
   // полная история — по годам, чтобы было видно, где идёт загрузка, и список рос на глазах
   const now = new Date().getFullYear(), years = []; for (let y = now; y >= 2008; y--) years.push(y);
   S.purchMode = 'all';
-  const L = S.purchasesLoading = {mode:'all', i:0, n:years.length, year:years[0], found:0, stop:false};
+  const L = S.purchasesLoading = {mode:'all', i:0, n:years.length, year:years[0], found:0, stop:false, t0:Date.now(), yt:Date.now(), failed:[]};
+  const tick = setInterval(() => { if (S.purchasesLoading === L) renderPurchProgress(); else clearInterval(tick); }, 1000);
   S.purchases = []; const seen = new Set();
   renderPurchases();
   for (const y of years) {
     if (L.stop) break;
-    L.year = y; renderPurchProgress();
+    L.year = y; L.yt = Date.now(); renderPurchProgress();
     try {
       const apps = (await api('/api/purchases?year=' + y)).apps || [];
       for (const a of apps) if (!seen.has(a.id)) { seen.add(a.id); S.purchases.push(a); }
-    } catch (e) { L.errors = (L.errors || 0) + 1; }
+    } catch (e) { L.errors = (L.errors || 0) + 1; L.failed.push(y); }
     L.i++; L.found = S.purchases.length; renderPurchProgress(); renderPurchaseList();
   }
   if (!L.stop && L.errors === L.n) { // по годам не вышло — пробуем одним запросом
     L.year = 'вся история'; L.i = 0; renderPurchProgress();
     try { S.purchases = (await api('/api/purchases?all=1&refresh=1')).apps || []; L.errors = 0; } catch (e) { S.purchasesErr = e.message; }
   }
-  S.purchasesAll = !L.stop; S.purchasesLoading = null;
+  clearInterval(tick); S.purchasesAll = !L.stop && !(L.failed.length && L.failed.length < L.n); S.purchasesLoading = null;
   if (!L.stop && S.purchases.length) savePurchases();
-  toast(L.stop ? 'Загрузка истории остановлена' : 'История загружена', `${S.purchases.length} ${plural(S.purchases.length,'приложение','приложения','приложений')}${L.errors ? `, не загрузились ${L.errors} ${plural(L.errors,'год','года','лет')}` : ''}`, {icon:ICON_OK, color:'var(--ok)'});
+  toast(L.stop ? 'Загрузка истории остановлена' : 'История загружена', `${S.purchases.length} ${plural(S.purchases.length,'приложение','приложения','приложений')}${L.errors ? `, не загрузились ${L.errors} ${plural(L.errors,'год','года','лет')}` + (L.failed.length && L.failed.length < 8 ? ' (' + L.failed.join(', ') + ') — Apple не ответила вовремя' : '') : ''}`, {icon:ICON_OK, color:'var(--ok)'});
   await loadDevApps(); renderPurchases();
   await fillInfo(S.purchases.map(a => a.id)); renderPurchaseList();
+}
+function slowNote(L) {
+  const sec = Math.round((Date.now() - (L.yt || Date.now())) / 1000), all = Math.round((Date.now() - (L.t0 || Date.now())) / 1000);
+  const t = all >= 60 ? Math.floor(all / 60) + ' мин ' + (all % 60) + ' с' : all + ' с';
+  return `<div style="color:var(--muted);font-size:12.5px;margin-top:3px">Идёт ${t}${sec >= 20 ? ' · Apple отвечает медленно — это нормально, программа подождёт или пропустит этот год' : ''}</div>`;
 }
 function renderPurchProgress() {
   const L = S.purchasesLoading, box = $('pProg'); if (!L || L.mode !== 'all' || !box) return;
   const pct = Math.round(L.i / L.n * 100);
-  box.innerHTML = `<div class="hcard" style="margin:0 0 12px;padding:14px 16px;box-shadow:none;background:var(--card2)"><div style="display:flex;align-items:center;gap:12px"><span class="spin"></span><div class="grow"><b>Загружаю историю: ${typeof L.year === 'number' ? L.year + ' год' : L.year}</b><div style="color:var(--muted);font-size:13px">${L.i} из ${L.n} лет · найдено ${L.found} ${plural(L.found,'приложение','приложения','приложений')} — их уже можно открыть и скачать</div></div><button class="btn ghost sm" onclick="S.purchasesLoading.stop=true;this.textContent='Останавливаю…'">Остановить</button></div><div class="bar" style="margin-top:10px"><i style="width:${Math.max(3, pct)}%"></i></div></div>`;
+  box.innerHTML = `<div class="hcard" style="margin:0 0 12px;padding:14px 16px;box-shadow:none;background:var(--card2)"><div style="display:flex;align-items:center;gap:12px"><span class="spin"></span><div class="grow"><b>Загружаю историю: ${typeof L.year === 'number' ? L.year + ' год' : L.year}</b><div style="color:var(--muted);font-size:13px">${L.i} из ${L.n} лет · найдено ${L.found} ${plural(L.found,'приложение','приложения','приложений')} — их уже можно открыть и скачать</div>${slowNote(L)}</div><button class="btn ghost sm" onclick="S.purchasesLoading.stop=true;this.textContent='Останавливаю…'">Остановить</button></div><div class="bar" style="margin-top:10px"><i style="width:${Math.max(3, pct)}%"></i></div></div>`;
 }
 async function loadDevApps() {
   const d = readyDevice(); if (!d) { S.devApps = null; return; }
@@ -1602,7 +1703,7 @@ async function installCerts() {
 }
 async function reloadLists() {
   const b = $('reloadListsBtn'); b.textContent = 'Обновляю…';
-  try { const r = await api('/api/reload-lists', {method:'POST'}); b.textContent = `Каталог: ${r.catalog}, подборка: ${r.list}`; await loadCatalog(); renderCatalog(); } catch (e) { b.textContent = 'Не удалось'; }
+  try { const r = await api('/api/reload-lists', {method:'POST'}); b.textContent = `Каталог: ${r.catalog}, подборка: ${r.list}`; await loadCatalog(); renderAll(); } catch (e) { b.textContent = 'Не удалось'; }
 }
 
 /* ================= авто-покупка ================= */
@@ -2196,6 +2297,7 @@ function openHelp(open) {
   $('helpBody').innerHTML = `<div style="display:flex;align-items:center;gap:10px"><h3 style="flex:1">Как пользоваться</h3><button class="xbtn" onclick="closeModal('helpModal')" aria-label="Закрыть">×</button></div>
     <ol class="steps"><li><b>Войди в Apple ID</b><span>Слева снизу.</span></li><li><b>Найди приложение</b><span>Поиск (${KEY}), каталог или покупки.</span></li><li><b>Выбери версию</b><span>Видно, подойдёт ли к твоей iOS.</span></li><li><b>Подключи iPhone</b><span>Кабелем, «Доверять».</span></li><li><b>Скачай и поставь</b><span>Одной кнопкой.</span></li></ol>
     ${tips ? `<p class="lede" style="font-size:13px">${tips}</p>` : ''}
+    ${NEWS[S.version] ? `<p style="margin:12px 0 0"><a href="#" onclick="closeModal('helpModal');openWhatsNew();return false">Что нового в этой версии — и где это найти</a></p>` : ''}
     <p style="margin:12px 0 0"><a href="#" onclick="openChangelog();return false">История версий — что менялось</a></p>
     <h3 style="font-size:17px;margin-top:14px">Частые вопросы</h3>
     <div class="faq">${FAQ().map(([k, q, a]) => `<details ${open === k ? 'open' : ''}><summary>${esc(q)}</summary><div class="a">${a}</div></details>`).join('')}</div>
@@ -2686,6 +2788,10 @@ addEventListener('keydown', e => {
   if (!S.settings.wizardDone || (S.settings.wizardVer || 0) < 2) { if (S.settings.tourSeen) openWizard(); else openTour(true); }
   else if (!S.settings.tourSeen) openTour(false);
   else setTimeout(() => showView('home'), 350);
+  if (S.settings.seenNews !== S.version) {
+    saveSetting({seenNews: S.version});
+    if (S.settings.wizardDone && S.settings.tourSeen && NEWS[S.version]) setTimeout(openWhatsNew, 1800);
+  }
 })();
 </script>
 </body>

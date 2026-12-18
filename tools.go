@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -491,8 +492,9 @@ func (t *Tools) Purchases(ctx context.Context, mode string) ([]StoreApp, error) 
 		return nil, err
 	}
 	var apps []StoreApp
-	for i := len(raw) - 1; i >= 0; i-- { // свежие сверху, как в IPA_Downloader
-		r := raw[i]
+	var times []time.Time
+	var oks []bool
+	for _, r := range raw {
 		kind := strings.TrimSpace(pick(r, "kind"))
 		if kind != "iOS App" && kind != "Mac App" {
 			continue
@@ -501,9 +503,12 @@ func (t *Tools) Purchases(ctx context.Context, mode string) ([]StoreApp, error) 
 		if id == "" {
 			continue
 		}
-		apps = append(apps, StoreApp{ID: id, Name: pick(r, "name"), Kind: kind, Date: shortDate(pick(r, "purchaseDate")), Source: "purchase"})
+		pd := pick(r, "purchaseDate")
+		tm, ok := parseAnyDate(pd)
+		times, oks = append(times, tm), append(oks, ok)
+		apps = append(apps, StoreApp{ID: id, Name: pick(r, "name"), Kind: kind, Date: shortDate(pd), Source: "purchase"})
 	}
-	return apps, nil
+	return sortPurchasesNewestFirst(apps, times, oks), nil
 }
 
 // Purchase добавляет бесплатное приложение в историю покупок Apple ID, ничего не скачивая.
@@ -891,14 +896,52 @@ func lastLines(s string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
-func shortDate(s string) string {
-	s = strings.TrimSpace(s)
-	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05Z", "2006-01-02 15:04:05", "2006-01-02", "2 Jan 2006", "02 Jan 2006", "Jan 2, 2006", "January 2, 2006", "2 January 2006", "02.01.2006"} {
+var dateLayouts = []string{time.RFC3339, "2006-01-02T15:04:05Z", "2006-01-02 15:04:05", "2006-01-02", "2 Jan 2006", "02 Jan 2006", "Jan 2, 2006", "Jan 02, 2006", "Jan 2 2006", "January 2, 2006", "2 January 2006", "02.01.2006", "Jan 2, 2006 at 3:04 PM", "Jan 2, 2006, 3:04 PM"}
+
+// parseAnyDate разбирает дату покупки в любом из форматов, которые отдаёт ipatool.
+func parseAnyDate(s string) (time.Time, bool) {
+	s = strings.NewReplacer("\u00a0", " ", "\u202f", " ").Replace(strings.TrimSpace(s))
+	for _, layout := range dateLayouts {
 		if tm, err := time.Parse(layout, s); err == nil {
-			return tm.Format("02.01.2006")
+			return tm, true
 		}
 	}
-	return s
+	return time.Time{}, false
+}
+
+func shortDate(s string) string {
+	if tm, ok := parseAnyDate(s); ok {
+		return tm.Format("02.01.2006")
+	}
+	return strings.TrimSpace(s)
+}
+
+// sortPurchasesNewestFirst ставит свежие покупки наверх. Порядок, в котором ipatool отдаёт список,
+// в разных версиях разный, поэтому ориентируемся на сами даты; без дат — переворачиваем как раньше.
+func sortPurchasesNewestFirst(apps []StoreApp, times []time.Time, ok []bool) []StoreApp {
+	allOK := len(apps) > 0
+	for _, v := range ok {
+		if !v {
+			allOK = false
+			break
+		}
+	}
+	if !allOK {
+		for i, j := 0, len(apps)-1; i < j; i, j = i+1, j-1 {
+			apps[i], apps[j] = apps[j], apps[i]
+		}
+		return apps
+	}
+	idx := make([]int, len(apps))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool { return times[idx[a]].After(times[idx[b]]) })
+	res := make([]StoreApp, len(apps))
+	for i, k := range idx {
+		res[i] = apps[k]
+	}
+	return res
 }
 
 func copyFile(src, dst string) error {

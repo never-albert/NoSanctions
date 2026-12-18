@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf16"
 )
@@ -44,6 +45,8 @@ func (s *Server) driverCheck(ctx context.Context) Check {
 		state := "STOPPED"
 		if raw == "missing" {
 			state = ""
+		} else {
+			kickDriverStart() // драйвер стоит, но служба остановлена — запускаем сами
 		}
 		switch state {
 		case "":
@@ -72,7 +75,95 @@ func (s *Server) driverStatus(ctx context.Context) string {
 	if st != "ok" && s.tools != nil && s.tools.AnyDevice(ctx) {
 		return "ok"
 	}
+	if st == "stopped" {
+		kickDriverStart() // драйвер стоит, но служба остановлена — запускаем сами, в фоне
+	}
 	return st
+}
+
+var (
+	svcMu        sync.Mutex
+	svcBusy      bool
+	svcLastTry   time.Time
+	svcElevTried bool
+	svcNames     = []string{"Apple Mobile Device Service", "AppleMobileDeviceService"}
+)
+
+// kickDriverStart: если служба Apple Mobile Device остановлена, один раз в полминуты пробуем запустить её в фоне.
+func kickDriverStart() {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	svcMu.Lock()
+	if svcBusy || time.Since(svcLastTry) < 30*time.Second {
+		svcMu.Unlock()
+		return
+	}
+	svcBusy, svcLastTry = true, time.Now()
+	svcMu.Unlock()
+	go func() {
+		defer func() { svcMu.Lock(); svcBusy = false; svcMu.Unlock() }()
+		startDriverService(false)
+	}()
+}
+
+// startDriverService запускает остановленную службу Apple Mobile Device. Сначала обычным способом,
+// если не хватает прав — один раз просит разрешение администратора у Windows (force — даже если уже просили).
+func startDriverService(force bool) bool {
+	waitRunning := func(name string, d time.Duration) bool {
+		end := time.Now().Add(d)
+		for time.Now().Before(end) {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			st := winServiceState(ctx, name)
+			cancel()
+			if st == "RUNNING" {
+				return true
+			}
+			time.Sleep(700 * time.Millisecond)
+		}
+		return false
+	}
+	for _, name := range svcNames {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		st := winServiceState(ctx, name)
+		cancel()
+		if st == "" {
+			continue
+		}
+		if st == "RUNNING" {
+			return true
+		}
+		c1, cancel1 := context.WithTimeout(context.Background(), 15*time.Second)
+		cmd := exec.CommandContext(c1, "sc", "start", name)
+		hideWindow(cmd)
+		out, _ := cmd.CombinedOutput()
+		cancel1()
+		logf("запуск службы %s: %s", name, lastLines(strings.TrimSpace(string(out)), 2))
+		if waitRunning(name, 8*time.Second) {
+			logf("служба %s запущена", name)
+			return true
+		}
+		svcMu.Lock()
+		again := force || !svcElevTried
+		svcElevTried = true
+		svcMu.Unlock()
+		if !again {
+			continue
+		}
+		// прав не хватило (или служба отключена): просим у Windows разрешение администратора, включаем автозапуск и стартуем
+		script := fmt.Sprintf(`Start-Process -FilePath cmd.exe -ArgumentList '/c sc config "%s" start= auto & sc start "%s"' -Verb RunAs -WindowStyle Hidden -Wait`, name, name)
+		c2, cancel2 := context.WithTimeout(context.Background(), 60*time.Second)
+		ps := exec.CommandContext(c2, "powershell", "-NoProfile", "-Command", script)
+		hideWindow(ps)
+		_ = ps.Run()
+		cancel2()
+		if waitRunning(name, 8*time.Second) {
+			logf("служба %s запущена с правами администратора", name)
+			return true
+		}
+		logf("служба %s не запустилась", name)
+	}
+	return false
 }
 
 // driverState — только по службе Windows: ok / missing / stopped.
@@ -121,6 +212,19 @@ func winServiceState(ctx context.Context, name string) string {
 func installDriver(c *JobCtl) (string, error) {
 	if runtime.GOOS != "windows" {
 		return "", errors.New("установка драйвера нужна только на Windows")
+	}
+	// драйвер уже стоит, а служба просто остановлена — достаточно её запустить, ничего качать не нужно
+	{
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		st := driverState(ctx)
+		cancel()
+		if st == "stopped" {
+			c.Progress(-1, "Запускаю службу Apple Mobile Device… Подтверди запрос Windows, если он появится")
+			if startDriverService(true) {
+				return "Служба драйвера запущена. Переподключи iPhone.", nil
+			}
+			c.Log("Службу запустить не вышло — переустанавливаю драйвер")
+		}
 	}
 	// установщик Windows спотыкается о русские буквы в пути — работаем в латинской папке
 	tmp, err := os.MkdirTemp(toolBase(os.TempDir()), "nosanctions-driver-")
@@ -205,6 +309,9 @@ func installDriver(c *JobCtl) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if driverState(ctx) == "ok" {
+		return "Драйвер установлен и работает. Переподключи iPhone.", nil
+	}
+	if startDriverService(true) {
 		return "Драйвер установлен и работает. Переподключи iPhone.", nil
 	}
 	return "Драйвер установлен. Перезагрузи компьютер, если iPhone всё ещё не виден.", nil
