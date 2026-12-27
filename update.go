@@ -210,6 +210,7 @@ func applyUpdate(c *JobCtl) (string, error) {
 			_ = os.Rename(self+".old", self)
 			return "", err
 		}
+		pruneOldTools(filepath.Join(root, "MainApp", archSubFolder()), "ipatool") // старый ipatool-cpp не должен остаться рядом с новым
 		newExe = self
 		if runtime.GOOS == "windows" { // с версии 1.4.23 файл называется по-латински
 			if lat := filepath.Join(root, programExe); fileExists(lat) {

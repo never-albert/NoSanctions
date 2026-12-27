@@ -76,6 +76,7 @@ func findTool(dir, prefix string) string {
 	if err != nil {
 		return ""
 	}
+	best := ""
 	for _, e := range entries {
 		if e.IsDir() {
 			continue
@@ -87,9 +88,54 @@ func findTool(dir, prefix string) string {
 		if runtime.GOOS == "windows" && !strings.HasSuffix(strings.ToLower(name), ".exe") {
 			continue
 		}
-		return filepath.Join(dir, name)
+		if regexpOld.MatchString(name) { // отодвинутые при обновлении файлы (*.old) не берём
+			continue
+		}
+		// после обновления внутри программы в папке могут лежать две версии (ipatool-cpp-1.3.7… и 1.3.8…): берём самую новую
+		if best == "" || fileVerLess(best, name) {
+			best = name
+		}
 	}
-	return ""
+	if best == "" {
+		return ""
+	}
+	return filepath.Join(dir, best)
+}
+
+// pruneOldTools удаляет старые версии утилиты (ipatool-cpp-1.3.7…), если рядом лежит более новая.
+func pruneOldTools(dir, prefix string) {
+	keep := findTool(dir, prefix)
+	if keep == "" {
+		return
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		n := e.Name()
+		if e.IsDir() || !strings.HasPrefix(n, prefix) || regexpOld.MatchString(n) || filepath.Join(dir, n) == keep {
+			continue
+		}
+		if runtime.GOOS == "windows" && !strings.HasSuffix(strings.ToLower(n), ".exe") {
+			continue
+		}
+		_ = os.Remove(filepath.Join(dir, n))
+	}
+}
+
+var digitsRe = regexp.MustCompile(`\d+`)
+
+// fileVerLess: a «старше» b по числам в имени файла (1.3.7 < 1.3.8 < 1.3.10).
+func fileVerLess(a, b string) bool {
+	x, y := digitsRe.FindAllString(a, -1), digitsRe.FindAllString(b, -1)
+	for i := 0; i < len(x) && i < len(y); i++ {
+		n, m := strings.TrimLeft(x[i], "0"), strings.TrimLeft(y[i], "0")
+		if len(n) != len(m) {
+			return len(n) < len(m)
+		}
+		if n != m {
+			return n < m
+		}
+	}
+	return len(x) < len(y)
 }
 
 func LoadTools(baseDir string) (*Tools, error) {
@@ -387,7 +433,9 @@ func (t *Tools) Login(ctx context.Context, email, password, code string) LoginRe
 		out = o
 	}
 	// Успех проверяем не по коду выхода, а по факту: ipatool видит вошедший аккаунт.
-	if acc := t.AuthInfo(ctx); acc.LoggedIn && strings.EqualFold(acc.Email, email) {
+	// Apple может вернуть основной адрес вместо введённого (дополнительный адрес того же Apple ID) —
+	// тогда верим ответу самого ipatool о входе: в нём success=true.
+	if acc := t.AuthInfo(ctx); acc.LoggedIn && (strings.EqualFold(acc.Email, email) || reLoginSuccess.MatchString(out)) {
 		// Маркер успешного входа — как в IPA_Downloader, чтобы обе программы видели один аккаунт.
 		_ = os.MkdirAll(ipatoolHome(), 0o700)
 		_ = os.WriteFile(filepath.Join(ipatoolHome(), "login"), nil, 0o600)
