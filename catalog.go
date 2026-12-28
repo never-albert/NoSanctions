@@ -20,9 +20,10 @@ import (
 )
 
 const (
-	// Каталог и статусы доступности подтягиваются из оригинального репозитория krohobor,
-	// а ссылки и обновления — из нашего репозитория (UpdateRepo).
+	// Каталог объединяется из оригинального krohobor и нашего репозитория (UpdateRepo),
+	// а статусы доступности подтягиваются из krohobor.
 	CatalogURL      = "https://raw.githubusercontent.com/krohoborapp/krohobor/main/catalog.txt"
+	OurCatalogURL   = "https://raw.githubusercontent.com/" + UpdateRepo + "/main/catalog.txt"
 	AvailabilityURL = "https://raw.githubusercontent.com/krohoborapp/krohobor/data/availability.json"
 	LinksURL        = "https://raw.githubusercontent.com/" + UpdateRepo + "/main/links.json"
 	AppsListURL     = "https://raw.githubusercontent.com/kda2495/IPA_Downloader/refs/heads/main/Files/AppsList.txt"
@@ -149,8 +150,32 @@ func (c *Catalog) Load(ctx context.Context, s *Server) {
 	if len(catData) == 0 {
 		catData, _ = os.ReadFile(filepath.Join(s.base, "catalog.txt"))
 	}
+	ourCatData := fetchCached(ctx, OurCatalogURL, filepath.Join(s.cfgDir, "catalog_nosanctions.txt"), filepath.Join(s.base, "catalog.txt"))
 	listData := fetchCached(ctx, AppsListURL, filepath.Join(s.cfgDir, "AppsList.txt"), filepath.Join(s.files, "AppsList.txt"))
 	cat, cats := parseEntries(strings.NewReader(string(catData)), "catalog")
+	if len(ourCatData) > 0 {
+		ourCat, ourCats := parseEntries(strings.NewReader(string(ourCatData)), "catalog")
+		seenID := map[string]bool{}
+		for _, e := range cat {
+			seenID[e.ID] = true
+		}
+		seenCat := map[string]bool{}
+		for _, name := range cats {
+			seenCat[name] = true
+		}
+		for _, name := range ourCats {
+			if !seenCat[name] {
+				seenCat[name] = true
+				cats = append(cats, name)
+			}
+		}
+		for _, e := range ourCat {
+			if !seenID[e.ID] {
+				seenID[e.ID] = true
+				cat = append(cat, e)
+			}
+		}
+	}
 	list, _ := parseEntries(strings.NewReader(string(listData)), "list")
 	if f, err := os.Open(filepath.Join(s.dataDir, "Мой список.txt")); err == nil {
 		custom, _ := parseEntries(f, "custom")
